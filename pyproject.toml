@@ -51,6 +51,15 @@ dev = [
 [project.scripts]
 second-brain = "second_brain.interfaces.cli:app"
 
+# PyTorch cu128 wheels for RTX 5060 (Blackwell sm_120); PyPI default wheels lack sm_120 support.
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu128" }
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/second_brain"]
 
