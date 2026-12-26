@@ -1,0 +1,114 @@
+# ==============================================================================
+# Second Brain - Local Configuration Example
+# ==============================================================================
+# Copy this file to `config.local.toml` and fill in your local source paths.
+# NEVER commit `config.local.toml` or hardcode personal paths in source code.
+
+[paths]
+vault_dir = "vault"
+public_vault_dir = "vault/public"
+private_vault_dir = "vault/private"
+data_dir = "data"
+db_path = "data/brain.db"
+snapshots_dir = "data/snapshots"
+reports_dir = "reports"
+eval_public_dir = "eval/public"
+eval_private_dir = "eval/private"
+
+# --- Data Source 1: Firefly Public Blog (visibility = public) ---
+[sources.firefly]
+enabled = true
+path = "C:/REPLACE_WITH_LOCAL_PATH/firefly/src/content/posts"
+visibility = "public"
+glob = "**/*.md"
+
+# --- Data Source 2: Study Plan Workspace (visibility = private) ---
+[sources.plan]
+enabled = true
+path = "C:/REPLACE_WITH_LOCAL_PATH/study_plan"
+visibility = "private"
+glob = "**/*.md"
+
+# --- Data Source 3: Trilium Daily Backup SQLite (READ-ONLY COPY ONLY) ---
+[sources.trilium]
+enabled = true
+# Original backup file is copied to snapshot_db_path before read-only access.
+backup_db_path = "C:/REPLACE_WITH_LOCAL_PATH/trilium/backup-daily.db"
+snapshot_db_path = "data/snapshots/trilium_backup.db"
+visibility = "private"
+# Fill in after running `scripts/inspect_trilium.py` (M1.4 / M1.5).
+include_root_note_ids = []
+exclude_note_ids = []
+include_types = ["text", "code", "mermaid"]
+exclude_labels = ["excludeFromSecondBrain", "template"]
+strip_base64_images = true
+include_revisions_summary = false
+
+# --- Chunking & Full-Text Search (FTS5) ---
+[index]
+chunk_max_chars = 1200
+chunk_overlap_chars = 150
+tokenizer = "jieba"  # "jieba" | "bigram"
+
+# --- Local Embedding (sqlite-vec) ---
+[embedding]
+backend = "auto"  # "auto" | "sentence-transformers" | "fastembed"
+model_name = "BAAI/bge-small-zh-v1.5"  # optional upgrade: "BAAI/bge-m3" (dim=1024)
+dimension = 512
+device = "auto"  # "auto" | "cuda" | "cpu"
+batch_size = 32
+normalize = true
+
+# --- Optional Local Reranker (M4 / M6 ablation) ---
+[rerank]
+enabled = false
+model_name = "BAAI/bge-reranker-base"  # optional upgrade: "BAAI/bge-reranker-v2-m3"
+device = "auto"
+top_n = 20
+keep_k = 6
+
+# --- Retrieval, Graph Expansion & Progressive Disclosure ---
+[retrieve]
+# Safe default: never implicitly cross into private scope.
+default_scope = "public"  # "public" | "private" | "all"
+default_mode = "hybrid"   # "fts" | "vec" | "hybrid" | "hybrid_rerank"
+rrf_k = 60
+fts_top_k = 20
+vec_top_k = 20
+graph_expand_enabled = true
+graph_expand_depth = 1
+graph_expand_max_nodes = 10
+token_budget = 3500
+min_evidence_score = 0.01
+
+# --- LLM Client Defaults (API key & overrides come from .env) ---
+[llm]
+base_url = "https://api.deepseek.com/v1"
+model = "deepseek-chat"
+temperature = 0.1
+max_tokens = 2048
+timeout_seconds = 60
+max_retries = 3
+
+# --- Privacy Scanner Rules ---
+[privacy]
+forbidden_tracked_prefixes = [
+    "vault/private/",
+    "eval/private/",
+    "data/",
+    "reports/private/",
+]
+forbidden_tracked_extensions = [
+    ".db",
+    ".db-wal",
+    ".db-shm",
+    ".db-journal",
+    ".sqlite",
+    ".sqlite3",
+]
+allowlist_patterns = []
+
+# --- Backup Policy (M7.1) ---
+[backup]
+backup_dir = "data/backups"
+keep_db_snapshots = 7

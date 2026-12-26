@@ -1,0 +1,59 @@
+# ==============================================================================
+# Second Brain - Git Ignore Rules (Privacy First)
+# ==============================================================================
+# Hard rule: Never commit private vaults, private eval sets, local databases,
+# snapshots, secrets, or local path configs. Never use `git add -A`.
+
+# --- Private Knowledge & Evaluation Data (STRICTLY LOCAL) ---
+vault/private/
+eval/private/
+data/
+reports/private/
+reports/*.private.*
+reports/local_*
+
+# --- Local Databases & Snapshots ---
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.sqlite
+*.sqlite3
+
+# --- Secrets & Local Environment Config ---
+.env
+.env.*
+!.env.example
+config.local.toml
+*.local.toml
+
+# --- Python / uv / Build / Caches ---
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+dist/
+build/
+.eggs/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# --- Local Model / Embedding Caches ---
+.cache/
+models_cache/
+
+# --- OS & IDE Files ---
+.DS_Store
+Thumbs.db
+Desktop.ini
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+*.swo
+*~
