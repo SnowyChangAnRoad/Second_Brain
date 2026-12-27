@@ -33,7 +33,8 @@ _SECRET_ASSIGN_RE = re.compile(
 )
 _PHONE_RE = re.compile(r"(?<![0-9A-Za-z])1[3-9]\d{9}(?![0-9A-Za-z])")
 _EMAIL_RE = re.compile(
-    r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)"
+    r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@((?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,})"
+    r"(?![A-Za-z0-9-])"
 )
 _EMAIL_PLACEHOLDER_DOMAINS = frozenset({"example.com", "example.org", "example.net"})
 _EMAIL_PLACEHOLDER_TLDS = (".example", ".test", ".invalid", ".localhost")

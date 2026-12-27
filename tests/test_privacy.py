@@ -48,6 +48,20 @@ def test_email_hit() -> None:
     assert [(h.line, h.rule) for h in hits] == [(1, "email")]
 
 
+def test_email_domain_requires_alphabetic_tld() -> None:
+    hits = scan_text("mail qa" + "@" + "corp-2026.com", path="note.md")
+    assert [(h.line, h.rule) for h in hits] == [(1, "email")]
+
+
+def test_package_versions_not_flagged_as_email() -> None:
+    for line in (
+        "corepack prepare pnpm@11.22.0 --activate",
+        "npm install -g pnpm@11.22.0",
+        "版本 pkg@1.2.3 与 tool@2026.12.26",
+    ):
+        assert scan_text(line, path="tutorial.md") == []
+
+
 # ---------------------------------------------------------------------------
 # 占位符 / 示例文本负例
 # ---------------------------------------------------------------------------
