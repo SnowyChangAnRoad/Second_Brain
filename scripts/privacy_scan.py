@@ -44,7 +44,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.paths:
         hits.extend(scan_paths([Path(p) for p in args.paths], repo_root=REPO_ROOT))
 
-    unique_hits = sorted(set(hits), key=lambda h: (h.path, h.line, h.rule))
+    unique = {(Path(h.path), h.line, h.rule): h for h in hits}
+    unique_hits = sorted(unique.values(), key=lambda h: (h.path, h.line, h.rule))
     for hit in unique_hits:
         print(hit.format())
     print(f"hits={len(unique_hits)}")

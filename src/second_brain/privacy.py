@@ -3,33 +3,15 @@
 from __future__ import annotations
 
 import os
+import posixpath
 import re
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-# 禁止出现在 Git 追踪文件中的路径前缀（相对仓库根，POSIX 风格）。
-FORBIDDEN_TRACKED_PREFIXES: tuple[str, ...] = (
-    "vault/private/",
-    "eval/private/",
-    "data/",
-    "reports/private/",
-)
-# 禁止追踪的精确文件名（任意目录层级）。
-FORBIDDEN_TRACKED_BASENAMES: tuple[str, ...] = (
-    ".env",
-    "config.local.toml",
-)
-# 禁止追踪的数据库类扩展名。
-FORBIDDEN_TRACKED_EXTENSIONS: tuple[str, ...] = (
-    ".db",
-    ".db-wal",
-    ".db-shm",
-    ".db-journal",
-    ".sqlite",
-    ".sqlite3",
-)
-
+FORBIDDEN_TRACKED_PREFIXES = ("vault/private/", "eval/private/", "data/", "reports/private/")
+FORBIDDEN_TRACKED_BASENAMES = (".env", "config.local.toml")
+FORBIDDEN_TRACKED_EXTENSIONS = (".db", ".db-wal", ".db-shm", ".db-journal", ".sqlite", ".sqlite3")
 _SKIP_DIRS = frozenset(
     {
         ".git",
@@ -44,35 +26,25 @@ _SKIP_DIRS = frozenset(
     }
 )
 
-# 内容扫描规则（规则名 -> 正则）。
 _SK_KEY_RE = re.compile(r"(?<![A-Za-z0-9_-])sk-(?:proj-)?[A-Za-z0-9_-]{16,}")
 _SECRET_ASSIGN_RE = re.compile(
     r"(?i)\b[A-Za-z0-9_]*(?:api[_-]?key|secret[_-]?key|access[_-]?token|auth[_-]?token"
-    r"|password|passwd)\s*[:=]\s*[\"']?([^\s\"'#,;]+)"
+    r"|password|passwd)[\"']?\s*[:=]\s*(?:\"([^\"]*)\"|'([^']*)'|[\"']?([^\s\"'#,;]+))"
 )
 _PHONE_RE = re.compile(r"(?<![0-9A-Za-z])1[3-9]\d{9}(?![0-9A-Za-z])")
 _EMAIL_RE = re.compile(
-    r"(?<![A-Za-z0-9._%+-])([A-Za-z0-9._%+-]+)@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)"
+    r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)"
 )
-
-_PLACEHOLDER_KEYWORDS = (
-    "your",
-    "example",
-    "placeholder",
-    "changeme",
-    "dummy",
-    "fake",
-    "sample",
-    "xxx",
-    "todo",
-)
-_EMAIL_PLACEHOLDER_LOCALS = frozenset(
-    {"user", "username", "email", "name", "test", "demo", "sample", "foo", "bar"}
-)
-_EMAIL_PLACEHOLDER_DOMAINS = frozenset(
-    {"example.com", "example.org", "example.net", "test.com", "localhost.localdomain"}
-)
+_EMAIL_PLACEHOLDER_DOMAINS = frozenset({"example.com", "example.org", "example.net"})
 _EMAIL_PLACEHOLDER_TLDS = (".example", ".test", ".invalid", ".localhost")
+_MASK = re.compile(r"(?i)(?:x{3,}|\*{3,}|\.{3,}|…|placeholder0*)")
+_EXAMPLE = re.compile(
+    r"(?i)(?:your[-_](?:api[-_])?(?:key|token|password)(?:[-_]here)?|changeme|replace_me)"
+)
+_REFERENCE = re.compile(
+    r"\$\{[A-Za-z_][A-Za-z_0-9]*\}|\$[A-Z_][A-Z_0-9]*|%[A-Z_][A-Z_0-9]*%"
+    r"|(?:self|settings|config)\.(?:[a-z]+_)*(?:api_key|token|password)"
+)
 
 
 @dataclass(frozen=True)
@@ -88,147 +60,128 @@ class PrivacyHit:
 
 
 def normalize_rel_path(path: str | Path) -> str:
-    text = path.as_posix() if isinstance(path, Path) else str(path).replace("\\", "/")
-    while text.startswith("./"):
-        text = text[2:]
-    return text
+    return posixpath.normpath(str(path).replace("\\", "/"))
 
 
 def check_forbidden_path(rel_path: str) -> str | None:
-    """若路径命中禁止追踪规则，返回规则名 `forbidden_path`，否则返回 None。"""
-    normalized = normalize_rel_path(rel_path)
-    for prefix in FORBIDDEN_TRACKED_PREFIXES:
-        if normalized.startswith(prefix) or normalized + "/" == prefix:
-            return "forbidden_path"
+    normalized = "/".join(
+        part.rstrip(" .").split(":", 1)[0]
+        for part in normalize_rel_path(rel_path).casefold().split("/")
+    )
     basename = normalized.rsplit("/", 1)[-1]
-    if basename in FORBIDDEN_TRACKED_BASENAMES:
+    if (
+        (normalized + "/").startswith(FORBIDDEN_TRACKED_PREFIXES)
+        or basename in FORBIDDEN_TRACKED_BASENAMES
+        or basename.endswith(FORBIDDEN_TRACKED_EXTENSIONS)
+    ):
         return "forbidden_path"
-    lower = basename.lower()
-    for ext in FORBIDDEN_TRACKED_EXTENSIONS:
-        if lower.endswith(ext):
-            return "forbidden_path"
     return None
 
 
 def _is_placeholder(value: str) -> bool:
-    """判断取值是否为占位符/示例/代码引用，避免误报。"""
-    v = value.strip().strip("\"'`").strip()
-    if not v:
+    v = value.strip()
+    if not v or _REFERENCE.fullmatch(v):
         return True
-    lower = v.lower()
-    if any(keyword in lower for keyword in _PLACEHOLDER_KEYWORDS):
-        return True
-    if v in {"...", "…"}:
-        return True
-    if set(v) <= set(".*xX-_<>…[]"):
-        return True
-    if v.startswith(("$", "<", "{", "%")):
-        return True
-    if any(ch in v for ch in "()[]{}"):
-        return True
-    # 形如 self.api_key / settings.llm_api_key 的代码引用
-    return bool(re.fullmatch(r"[a-z_][a-z0-9_.]*", v) and not any(ch.isdigit() for ch in v))
-
-
-def _is_placeholder_email(local: str, domain: str) -> bool:
-    lower_domain = domain.lower()
-    lower_local = local.lower()
-    if lower_domain in _EMAIL_PLACEHOLDER_DOMAINS:
-        return True
-    if lower_domain.endswith(_EMAIL_PLACEHOLDER_TLDS):
-        return True
-    if lower_local in _EMAIL_PLACEHOLDER_LOCALS:
-        return True
-    return any(keyword in lower_local for keyword in _PLACEHOLDER_KEYWORDS)
+    if v.startswith("sk-"):
+        return bool(_MASK.fullmatch(v[3:]))
+    if v.startswith("<") and v.endswith(">"):
+        v = v[1:-1]
+    return bool(_MASK.fullmatch(v) or _EXAMPLE.fullmatch(v))
 
 
 def scan_text(text: str, *, path: str = "<text>") -> list[PrivacyHit]:
-    """扫描文本内容，返回去重后的命中列表（按行号、规则名排序）。"""
+    """同一行的同类命中只记录一次。"""
     hits: list[PrivacyHit] = []
-    seen: set[tuple[int, str]] = set()
-
-    def _add(line_no: int, rule: str) -> None:
-        key = (line_no, rule)
-        if key not in seen:
-            seen.add(key)
-            hits.append(PrivacyHit(path=path, line=line_no, rule=rule))
-
     for line_no, line in enumerate(text.splitlines(), start=1):
+        rules = set()
         for match in _SK_KEY_RE.finditer(line):
-            token = match.group(0)
-            if not _is_placeholder(token[3:]):
-                _add(line_no, "openai_sk_key")
+            if not _is_placeholder(match.group()):
+                rules.add("openai_sk_key")
         for match in _SECRET_ASSIGN_RE.finditer(line):
-            if not _is_placeholder(match.group(1)):
-                _add(line_no, "generic_secret_assignment")
-        for _match in _PHONE_RE.finditer(line):
-            _add(line_no, "cn_mobile_phone")
+            value = next(v for v in match.groups() if v is not None)
+            if match.start() and line[match.start() - 1] == "`" and match.group(3):
+                value = value.removesuffix("`")
+            if not _is_placeholder(value):
+                rules.add("generic_secret_assignment")
+        if _PHONE_RE.search(line):
+            rules.add("cn_mobile_phone")
         for match in _EMAIL_RE.finditer(line):
-            if not _is_placeholder_email(match.group(1), match.group(2)):
-                _add(line_no, "email")
-    return sorted(hits, key=lambda h: (h.line, h.rule))
+            domain = match.group(1).casefold()
+            if domain not in _EMAIL_PLACEHOLDER_DOMAINS and not domain.endswith(
+                _EMAIL_PLACEHOLDER_TLDS
+            ):
+                rules.add("email")
+        hits.extend(PrivacyHit(path, line_no, rule) for rule in sorted(rules))
+    return hits
 
 
 def _display_path(path: Path, repo_root: Path | None) -> str:
-    resolved = path.resolve()
-    if repo_root is not None:
-        try:
-            return normalize_rel_path(resolved.relative_to(repo_root.resolve()))
-        except ValueError:
-            pass
+    root = (repo_root or Path.cwd()).absolute()
+    absolute = Path(os.path.abspath(path))
+    if absolute.is_relative_to(root):
+        return normalize_rel_path(absolute.relative_to(root))
     return normalize_rel_path(path)
 
 
 def scan_file(path: Path, *, repo_root: Path | None = None) -> list[PrivacyHit]:
-    """扫描单个文件：先校验禁止路径，再扫描文本内容（跳过二进制）。"""
     display = _display_path(path, repo_root)
-    hits: list[PrivacyHit] = []
     if check_forbidden_path(display):
-        hits.append(PrivacyHit(path=display, line=0, rule="forbidden_path"))
+        return [PrivacyHit(display, 0, "forbidden_path")]
     try:
-        data = path.read_bytes()
-    except OSError:
-        return hits
+        target = path.resolve(strict=True)
+        if check_forbidden_path(_display_path(target, repo_root)) or target != Path(
+            os.path.abspath(path)
+        ):
+            return [PrivacyHit(display, 0, "forbidden_path")]
+        if not target.is_file():
+            return [PrivacyHit(display, 0, "read_error")]
+        data = target.read_bytes()
+    except (OSError, RuntimeError):
+        return [PrivacyHit(display, 0, "read_error")]
     if b"\x00" in data[:8192]:
-        return hits
-    hits.extend(scan_text(data.decode("utf-8", errors="replace"), path=display))
-    return hits
+        return []
+    return scan_text(data.decode("utf-8", errors="replace"), path=display)
 
 
 def scan_paths(paths: list[Path], *, repo_root: Path | None = None) -> list[PrivacyHit]:
-    """递归扫描给定路径集合（目录自动剪枝常见缓存目录）。"""
+    """枚举目录但不跟随链接；目录读取失败也必须报告。"""
     hits: list[PrivacyHit] = []
-    for raw in paths:
-        p = Path(raw)
-        if p.is_dir():
-            for dirpath, dirnames, filenames in os.walk(p):
-                dirnames[:] = sorted(d for d in dirnames if d not in _SKIP_DIRS)
-                for name in sorted(filenames):
-                    hits.extend(scan_file(Path(dirpath) / name, repo_root=repo_root))
-        elif p.is_file():
-            hits.extend(scan_file(p, repo_root=repo_root))
-    return hits
+    seen: set[Path] = set()
+
+    def visit(path: Path) -> None:
+        key = path.absolute()
+        if key in seen:
+            return
+        seen.add(key)
+        try:
+            if path.is_symlink() or path.is_junction():
+                hits.append(PrivacyHit(_display_path(path, repo_root), 0, "forbidden_path"))
+            elif path.is_dir():
+                for entry in sorted(path.iterdir()):
+                    if entry.name not in _SKIP_DIRS or not entry.is_dir():
+                        visit(entry)
+            else:
+                hits.extend(scan_file(path, repo_root=repo_root))
+        except OSError:
+            hits.append(PrivacyHit(_display_path(path, repo_root), 0, "read_error"))
+
+    for path in paths:
+        visit(path)
+    return list(dict.fromkeys(hits))
 
 
 def scan_tracked_files(repo_root: Path | None = None) -> list[PrivacyHit]:
-    """通过 `git ls-files` 扫描仓库全部受追踪文件。"""
+    """仅检查 Git 列出的文件，不能将缺失项跳过或将子模块展开。"""
     root = (repo_root or Path.cwd()).resolve()
     out = subprocess.run(
         ["git", "-C", str(root), "ls-files", "-z"],
         capture_output=True,
         check=True,
     )
-    hits: list[PrivacyHit] = []
-    for rel in out.stdout.decode("utf-8", errors="replace").split("\0"):
-        if not rel:
-            continue
-        rel_norm = normalize_rel_path(rel)
-        if check_forbidden_path(rel_norm):
-            hits.append(PrivacyHit(path=rel_norm, line=0, rule="forbidden_path"))
-        target = root / rel_norm
-        if target.is_file():
-            hits.extend(scan_file(target, repo_root=root))
-    return hits
+    paths = dict.fromkeys(
+        root / rel for rel in out.stdout.decode("utf-8", errors="replace").split("\0") if rel
+    )
+    return [hit for path in paths for hit in scan_file(path, repo_root=root)]
 
 
 __all__ = [

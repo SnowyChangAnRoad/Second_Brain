@@ -1,13 +1,4 @@
-"""M1.4 Trilium 只读分支探查脚本。
-
-将配置的 Trilium 备份数据库复制到快照路径（绝不直接以写模式打开原备份），
-再以 `mode=ro` 只读打开快照，导出树形分支报告到 `data/snapshots/trilium_tree.md`。
-报告仅包含 noteId、标题、类型、子节点数与日期范围，**绝不输出正文内容**。
-
-用法：
-  uv run python scripts/inspect_trilium.py
-  uv run python scripts/inspect_trilium.py --backup-db <path> --snapshot-db <path> --report <path>
-"""
+"""M1.4 复制 Trilium 备份，仅从只读快照导出分支元数据。"""
 
 from __future__ import annotations
 
@@ -16,6 +7,8 @@ import shutil
 import sqlite3
 import sys
 import tomllib
+from collections import Counter
+from contextlib import closing
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -38,8 +31,7 @@ class NoteNode:
 def _resolve_cli_path(value: str | None, base: Path) -> Path | None:
     if not value:
         return None
-    p = Path(value).expanduser()
-    return p if p.is_absolute() else (base / p)
+    return base / Path(value).expanduser()
 
 
 def _load_config(config_path: Path) -> dict:
@@ -53,80 +45,76 @@ def _load_config(config_path: Path) -> dict:
 
 
 def resolve_paths(
-    *,
-    config_path: Path,
-    backup_db: str | None,
-    snapshot_db: str | None,
-    report: str | None,
+    *, config_path: Path, backup_db: str | None, snapshot_db: str | None, report: str | None
 ) -> tuple[Path, Path, Path]:
-    cfg_cache: dict | None = None
-
-    def get_cfg() -> dict:
-        nonlocal cfg_cache
-        if cfg_cache is None:
-            cfg_cache = _load_config(config_path)
-        return cfg_cache
-
-    base = config_path.parent
-
+    cfg = {} if backup_db and snapshot_db else _load_config(config_path)
+    trilium = cfg.get("sources", {}).get("trilium", {})
+    base = config_path.absolute().parent
     backup = _resolve_cli_path(backup_db, Path.cwd())
     if backup is None:
-        trilium = get_cfg().get("sources", {}).get("trilium", {})
         cfg_backup = trilium.get("backup_db_path")
         if not cfg_backup or "REPLACE_WITH_LOCAL_PATH" in str(cfg_backup):
             raise SystemExit(
                 "missing backup_db_path: pass --backup-db or set [sources.trilium].backup_db_path"
             )
-        backup = _resolve_cli_path(str(cfg_backup), base)
+        backup = base / Path(cfg_backup).expanduser()
 
-    snapshot = _resolve_cli_path(snapshot_db, Path.cwd())
+    snapshot = _resolve_cli_path(snapshot_db, Path.cwd()) or _resolve_cli_path(
+        trilium.get("snapshot_db_path"), base
+    )
     if snapshot is None:
-        cfg = get_cfg()
-        trilium = cfg.get("sources", {}).get("trilium", {})
-        paths_cfg = cfg.get("paths", {})
-        cfg_snapshot = trilium.get("snapshot_db_path")
-        if cfg_snapshot:
-            snapshot = _resolve_cli_path(str(cfg_snapshot), base)
-        else:
-            snapshots_dir = paths_cfg.get("snapshots_dir")
-            snapshot = (
-                _resolve_cli_path(str(snapshots_dir), base) / "trilium_backup.db"
-                if snapshots_dir
-                else DEFAULT_SNAPSHOT
-            )
-
-    report_path = _resolve_cli_path(report, Path.cwd())
-    if report_path is None:
-        report_path = (
-            snapshot.parent / "trilium_tree.md" if snapshot != DEFAULT_SNAPSHOT else DEFAULT_REPORT
-        )
-
+        directory = _resolve_cli_path(cfg.get("paths", {}).get("snapshots_dir"), base)
+        snapshot = directory / DEFAULT_SNAPSHOT.name if directory else DEFAULT_SNAPSHOT
+    report_path = _resolve_cli_path(report, Path.cwd()) or snapshot.parent / DEFAULT_REPORT.name
     return backup, snapshot, report_path
 
 
-def copy_snapshot(backup_db: Path, snapshot_db: Path) -> None:
-    """把原备份复制到快照路径（仅读取原文件）。"""
-    if not backup_db.is_file():
-        raise SystemExit(f"Trilium backup database not found: {backup_db}")
+def _validate_paths(backup: Path, snapshot: Path, report: Path | None = None) -> None:
+    root = REPO_ROOT / "data" / "snapshots"
+    paths = [backup, snapshot] if report is None else [backup, snapshot, report]
+    for path in paths:
+        if any(p.is_symlink() or p.is_junction() for p in (path, *path.parents)):
+            raise SystemExit("linked Trilium paths are not allowed")
+        if path.exists() and (not path.is_file() or path.stat().st_nlink > 1):
+            raise SystemExit("expected an unlinked regular file")
+        if any(p.exists() and not p.is_dir() for p in path.parents):
+            raise SystemExit("invalid Trilium parent directory")
+    if not backup.is_file():
+        raise SystemExit(f"Trilium backup database not found: {backup}")
+    for output in paths[1:]:
+        if root not in output.parents or root not in output.resolve().parents:
+            raise SystemExit("outputs must be inside project data/snapshots")
+        if any(
+            part.endswith((".", " ")) or ":" in part or Path(part).is_reserved()
+            for part in output.relative_to(root).parts
+        ):
+            raise SystemExit("invalid output path")
+    resolved = [p.resolve() for p in paths]
+    if len(set(resolved)) != len(paths) or any(
+        parent in resolved for path in resolved for parent in path.parents
+    ):
+        raise SystemExit("backup, snapshot and report must be distinct")
+
+
+def copy_snapshot(backup_db: Path, snapshot_db: Path, report: Path | None = None) -> None:
+    _validate_paths(backup_db, snapshot_db, report)
     snapshot_db.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(backup_db, snapshot_db)
+    shutil.copyfile(backup_db, snapshot_db)
 
 
 def _fmt_date(value: str) -> str:
-    text = value.strip().replace("T", " ")
-    return text[:16] if len(text) >= 16 else text
+    return value.strip().replace("T", " ")[:16]
 
 
 def _table_columns(conn: sqlite3.Connection, table: str) -> set[str]:
-    rows = conn.execute(f"PRAGMA table_info({table})").fetchall()
-    return {row[1] for row in rows}
+    return {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
 
 
-def read_tree(snapshot_db: Path) -> tuple[list[NoteNode], dict[str, int]]:
-    """只读打开快照库，构造未删除笔记的树结构并返回 (roots, type_counts)。"""
-    uri = f"file:{snapshot_db.resolve().as_posix()}?mode=ro"
-    conn = sqlite3.connect(uri, uri=True)
-    try:
+def read_tree(snapshot_db: Path) -> tuple[list[NoteNode], dict[str, int], int]:
+    """保留每个 ID 的唯一节点及全部有效边；渲染时按当前路径断环。"""
+    _validate_paths_for_read(snapshot_db)
+    uri = snapshot_db.resolve().as_uri() + "?mode=ro&immutable=1"
+    with closing(sqlite3.connect(uri, uri=True)) as conn:
         conn.execute("PRAGMA query_only = ON")
         note_cols = _table_columns(conn, "notes")
         branch_cols = _table_columns(conn, "branches")
@@ -134,86 +122,93 @@ def read_tree(snapshot_db: Path) -> tuple[list[NoteNode], dict[str, int]]:
             raise SystemExit("unexpected Trilium schema: missing notes columns")
         if not {"noteId", "parentNoteId"} <= branch_cols:
             raise SystemExit("unexpected Trilium schema: missing branches columns")
-
-        has_deleted = "isDeleted" in note_cols
-        date_created_col = "dateCreated" if "dateCreated" in note_cols else None
-        date_modified_col = "dateModified" if "dateModified" in note_cols else None
-        select_parts = [
+        fields = [
             "noteId",
             "title",
             "type",
-            "isDeleted" if has_deleted else "0 AS isDeleted",
-            f"{date_created_col} AS dateCreated" if date_created_col else "'' AS dateCreated",
-            f"{date_modified_col} AS dateModified" if date_modified_col else "'' AS dateModified",
+            "isDeleted" if "isDeleted" in note_cols else "0",
+            "dateCreated" if "dateCreated" in note_cols else "''",
+            "dateModified" if "dateModified" in note_cols else "''",
         ]
-        note_rows = conn.execute(f"SELECT {', '.join(select_parts)} FROM notes").fetchall()
-
-        type_counts: dict[str, int] = {}
         notes: dict[str, NoteNode] = {}
-        for note_id, title, note_type, is_deleted, d_created, d_modified in note_rows:
-            type_counts[str(note_type)] = type_counts.get(str(note_type), 0) + 1
-            if int(is_deleted or 0) != 0:
+        total = conn.execute("SELECT COUNT(DISTINCT noteId) FROM notes").fetchone()[0]
+        for nid, title, kind, deleted, created, modified in conn.execute(
+            f"SELECT {', '.join(fields)} FROM notes"
+        ):
+            if not nid or int(deleted or 0):
                 continue
-            notes[str(note_id)] = NoteNode(
-                note_id=str(note_id),
-                title=str(title or "").replace("\r", " ").replace("\n", " ").strip(),
-                note_type=str(note_type or ""),
-                date_created=_fmt_date(str(d_created or "")),
-                date_modified=_fmt_date(str(d_modified or "")),
+            notes[nid] = NoteNode(
+                nid,
+                str(title or "").replace("\r", " ").replace("\n", " ").strip(),
+                str(kind or ""),
+                _fmt_date(created or ""),
+                _fmt_date(modified or ""),
             )
 
-        order_expr = "notePosition" if "notePosition" in branch_cols else "rowid"
-        branch_rows = conn.execute(
-            f"SELECT parentNoteId, noteId FROM branches ORDER BY {order_expr}, noteId"
-        ).fetchall()
-    finally:
-        conn.close()
-
-    child_ids: dict[str, list[str]] = {}
-    child_set: set[str] = set()
-    for parent_id, note_id in branch_rows:
-        parent_key, note_key = str(parent_id), str(note_id)
-        if parent_key not in notes or note_key not in notes or parent_key == note_key:
-            continue
-        siblings = child_ids.setdefault(parent_key, [])
-        if note_key not in siblings:
-            siblings.append(note_key)
-            child_set.add(note_key)
-
-    roots = [nid for nid in sorted(notes) if nid not in child_set]
-
-    def attach(note_id: str, seen: set[str]) -> NoteNode:
-        node = notes[note_id]
-        for cid in child_ids.get(note_id, []):
-            if cid in seen:
+        order = "notePosition" if "notePosition" in branch_cols else "noteId"
+        where = "WHERE COALESCE(isDeleted, 0) = 0" if "isDeleted" in branch_cols else ""
+        children: set[str] = set()
+        for parent, child in conn.execute(
+            f"SELECT parentNoteId, noteId FROM branches {where} ORDER BY {order}, noteId"
+        ):
+            if parent not in notes or child not in notes or parent == child:
                 continue
-            seen.add(cid)
-            node.children.append(attach(cid, seen))
-        return node
+            if notes[child] not in notes[parent].children:
+                notes[parent].children.append(notes[child])
+                children.add(child)
 
-    root_nodes = [attach(nid, {nid}) for nid in roots]
-    return root_nodes, dict(sorted(type_counts.items()))
+    roots = [notes[nid] for nid in sorted(notes.keys() - children)]
+    # 无自然根的环也要在报告中可见。
+    covered = set()
+    for node in [*roots, *notes.values()]:
+        if node.note_id not in covered:
+            if node.note_id in children:
+                roots.append(node)
+            covered.update(_reachable(node))
+    counts = Counter(node.note_type for node in notes.values())
+    return roots, dict(sorted(counts.items())), total
 
 
-def _render_node(node: NoteNode, depth: int, lines: list[str]) -> None:
-    indent = "  " * depth
+def _validate_paths_for_read(path: Path) -> None:
+    root = REPO_ROOT / "data" / "snapshots"
+    if (
+        root not in path.resolve().parents
+        or path.stat().st_nlink > 1
+        or any(p.is_symlink() or p.is_junction() for p in (path, *path.parents))
+    ):
+        raise SystemExit("expected a local snapshot in data/snapshots")
+
+
+def _reachable(node: NoteNode) -> set[str]:
+    seen = set()
+    pending = [node]
+    while pending:
+        current = pending.pop()
+        if current.note_id not in seen:
+            seen.add(current.note_id)
+            pending.extend(current.children)
+    return seen
+
+
+def _render_node(node: NoteNode, ancestors: set[str], lines: list[str]) -> None:
+    indent = "  " * len(ancestors)
     date_range = (
         f"{node.date_created} ~ {node.date_modified}" if node.date_created else node.date_modified
     )
     title = node.title or "(untitled)"
     lines.append(
         f"{indent}- **{title}** `{node.note_id}` | type={node.note_type} "
-        f"| children={len(node.children)} | {date_range}"
+        f"| children={len(node.children)} | descendants={len(_reachable(node)) - 1} | {date_range}"
     )
+    ancestors.add(node.note_id)
     for child in node.children:
-        _render_node(child, depth + 1, lines)
+        if child.note_id not in ancestors:
+            _render_node(child, ancestors, lines)
+    ancestors.remove(node.note_id)
 
 
 def _snapshot_label(snapshot_db: Path) -> str:
-    try:
-        return snapshot_db.resolve().relative_to(REPO_ROOT).as_posix()
-    except ValueError:
-        return snapshot_db.name
+    return snapshot_db.resolve().relative_to(REPO_ROOT).as_posix()
 
 
 def render_report(
@@ -240,7 +235,7 @@ def render_report(
         "",
     ]
     for root in roots:
-        _render_node(root, 0, lines)
+        _render_node(root, set(), lines)
     return "\n".join(lines) + "\n"
 
 
@@ -258,11 +253,9 @@ def main(argv: list[str] | None = None) -> int:
         snapshot_db=args.snapshot_db,
         report=args.report,
     )
-    copy_snapshot(backup_db, snapshot_db)
-    roots, type_counts = read_tree(snapshot_db)
-    active_notes = sum(1 + _count_descendants(r) for r in roots)
-    total_notes = sum(type_counts.values())
-
+    copy_snapshot(backup_db, snapshot_db, report_path)
+    roots, type_counts, total_notes = read_tree(snapshot_db)
+    active_notes = sum(type_counts.values())
     report = render_report(
         roots,
         type_counts,
@@ -277,10 +270,6 @@ def main(argv: list[str] | None = None) -> int:
         f"active={active_notes} roots={len(roots)}"
     )
     return 0
-
-
-def _count_descendants(node: NoteNode) -> int:
-    return sum(1 + _count_descendants(child) for child in node.children)
 
 
 if __name__ == "__main__":

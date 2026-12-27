@@ -30,7 +30,7 @@ vault/
 
 ### 不可变与写入规则
 1. **原始数据源只读**：适配器绝不修改 Firefly、学习计划或 Trilium 原始路径下的任何文件。Trilium 必须先复制到 `data/snapshots/trilium_backup.db` 后再以 SQLite `mode=ro` 打开。
-2. **`raw/` 不可被编译改写**：`ingest`、LLM、`lint` 均不得改写 `vault/*/raw/`；仅对应适配器在检测到源文件 `source_hash` 变更时才可幂等更新。
+2. **`raw/` 不可被编译改写**：`ingest`、LLM、`lint` 均不得改写 `vault/*/raw/`；仅对应适配器可创建副本，已有副本仅在规范化正文或有效元数据发生变化时更新。有效元数据指映射到 Vault frontmatter 的规范化字段值（如标题、标签、状态和来源更新时间），不包括 YAML 排版、未映射字段或本次运行时间。两者均未变时跳过写入。
 3. **文件编码与换行**：所有写入 `vault/` 的 Markdown 统一使用 **UTF-8（无 BOM）** 与 **LF (`\n`)** 换行。
 4. **Windows 文件名安全**：文件名禁用 `<>:"/\|?*` 与结尾空格/句点，建议以规范化 ASCII `id` 或安全 slug 命名，单段文件名长度不超过 120 字符。
 
@@ -64,11 +64,11 @@ vault/
 - `source_anchor`: `SourceAnchor` 对象（`note_id`、`date_created`、`date_modified`、`revision_count`、`revision_summary` 等）
 - `extra`: `dict[str, Any]`（保留各数据源独有且已脱敏的非敏感元数据）
 
-### 示例（公开博客 `vault/public/raw/firefly/ff_hello_world.md`）
+### 示例（公开博客 `vault/public/raw/firefly/ff_hello_world_a1b2c3d4.md`）
 
 ```markdown
 ---
-id: ff_hello_world
+id: ff_hello_world_a1b2c3d4
 title: "Hello World"
 source_type: firefly
 source_path: "posts/hello-world.md"
@@ -93,15 +93,15 @@ published_at: "2026-05-01"
 
 | 数据源 | `id` 规则 | 示例 | 备注 |
 |---|---|---|---|
-| **Firefly** | `ff_` + 归一化相对路径去后缀（小写、`[a-z0-9_-]`；含非 ASCII 时附加 `_<sha8>`） | `ff_rag_notes` | 固定 `visibility: public` |
+| **Firefly** | `ff_` + 完整相对路径的安全 slug（含扩展名）+ `_` + `sha256(source_path.encode('utf-8')).hexdigest()[:8]` | `ff_rag-notes_md_a1b2c3d4` | 固定 `visibility: public`；所有路径均参与哈希，包括纯 ASCII。输入为相对源根的完整 POSIX 路径，保留目录、大小写和扩展名，不使用 slug 或仅文件名。示例哈希为占位值。<br>Firefly 与 Plan 使用文件系统 mtime 回退时，仅在创建副本或其他有效字段变化时刷新；单独触碰文件不触发更新。 |
 | **学习计划** | `plan_` + 归一化相对路径安全 slug + `_` + `sha256(rel_path)[:8]`（确保中文文件名唯一且无碰撞） | `plan_week03_a1b2c3d4` | 固定 `visibility: private` |
 | **Trilium** | `trilium_` + `noteId.lower()`（过滤非 `[a-z0-9_-]`） | `trilium_abc123def456` | 固定 `visibility: private`，依赖原生稳定 `noteId` |
 | **Wiki 编译页** | `wiki_{public|private}_` + 安全 slug（必要时附加 `_<sha8>`） | `wiki_public_hybrid_search` | 由 `ingest` 生成 |
 | **手工录入** | `manual_` + `slug_or_date` + `_` + `sha8` | `manual_20261226_1a2b3c4d` | CLI/MCP `ingest_note` |
 
 **`source_hash` 计算口径**（由 `models.compute_source_hash(text)` 统一实现）：
-1. 统一换行符：`\r\n` 与 `\r` 全部替换为 `\n`；
-2. 去除文件开头 BOM（`\ufeff`）及末尾多余空白（保留正文内部结构）；
+1. 仅取正文，不包含 YAML frontmatter 或渲染器添加的分隔符；将 `\r\n` 与 `\r` 统一为 `\n`；
+2. 去除开头 BOM（`\ufeff`）和文末空白，保留正文前导空白（含空行、缩进）与内部结构，不得对正文使用 `strip()` 或无参 `lstrip()`；
 3. 对 UTF-8 字节流计算 SHA-256，返回 `"sha256:<64位小写hex>"`。
 
 **`file_hash`**：对落盘后的完整 Vault `.md` 文件字节计算 SHA-256（用于增量索引跳过与 `lint` 索引漂移检测）。
@@ -157,7 +157,9 @@ published_at: "2026-05-01"
 ### 关键实现约束
 1. **连接初始化**：`index/db.py` 每次建连必须执行 `WAL`、`synchronous=NORMAL`、`foreign_keys=ON`、`busy_timeout=5000` 并调用 `sqlite_vec.load(conn)`。
 2. **中文预分词**：`pages_fts` 与 `chunks_fts` 的 `*_seg` 列必须存入**空格分隔的预分词文本**（默认 `jieba` 搜索引擎模式 / 可切 `bigram`），查询侧使用**同一个分词函数**处理 query。
-3. **增量幂等**：更新某文档前，必须按 `doc_id` 清理其在 `pages_fts`、`chunks_fts`、`chunk_vec_map`/`vec_chunks`、`chunks`、`links`、`page_entities` 中的旧记录，再写入新数据，严禁重复命中。
+3. **增量幂等**：正文变化时按 `doc_id` 替换受影响的分块、FTS、向量及映射、出链和实体关联，清除过期记录。仅有效元数据变化时，更新 Vault、`pages`（含 `file_hash`）及受影响的 FTS、链接、实体和可见性字段；`source_hash` 不变，复用已有正文分块和向量，不重新向量化。
+   - 文档级 `supersedes` 的完整列表按原顺序保存在 `pages.frontmatter_json` 的 `supersedes` 字段。每个目标各写一条 `links`（`link_type='supersedes'`），`raw_target` 保留原 ID；已解析时填 `dst_doc_id` 和 `is_resolved=1`，未解析时填 `NULL` 和 `is_resolved=0`。
+   - 仅当列表长度为 1 且该目标已解析时，`pages.supersedes_id` 才填目标 ID；空列表、单个未解析目标、多目标（即使仅一个已解析）均为 `NULL`。此规则不改变 `facts.supersedes_id` 的事实级语义。
 4. **可重建性**：`facts` 与 `review_queue` 的长期真相建议同步反映在对应 `wiki/` 页面 Frontmatter 或结构化区块中；M2 阶段需保证删除 `data/brain.db` 后重建 `pages` / `chunks` / FTS / `vec_chunks` / `links` / `entities` 的表行数与哈希分布完全一致。
 
 ---
@@ -188,5 +190,5 @@ published_at: "2026-05-01"
 - **`vault/{scope}/index.md`**：按 `layer`（`wiki` / `raw`）与 `source_type` 分组的确定性 Markdown 目录，列出 `[title](相对路径)`、`id`、`updated_at`、`status` 与一行摘要。可随时根据当前 Vault 重新生成。
 - **`vault/{scope}/log.md`**：只追加的运行日志，每条一行：
   ```markdown
-  - `2026-12-26T19:00:00+08:00` | `ingest` | `ok` | `doc_id=ff_hello_world` | `facts=3` | `reviews=0` | `tokens=1240` | `detail=...`
+  - `2026-12-26T19:00:00+08:00` | `ingest` | `ok` | `doc_id=ff_hello_world_a1b2c3d4` | `facts=3` | `reviews=0` | `tokens=1240` | `detail=...`
   ```

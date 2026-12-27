@@ -2,13 +2,28 @@
 
 from __future__ import annotations
 
+import shutil
 import sqlite3
 import subprocess
 import sys
+from contextlib import closing
 from pathlib import Path
+
+import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = REPO_ROOT / "scripts" / "inspect_trilium.py"
+
+
+@pytest.fixture(autouse=True)
+def _project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    local = tmp_path / "scripts" / SCRIPT.name
+    local.parent.mkdir()
+    shutil.copyfile(SCRIPT, local)
+    monkeypatch.setattr(sys.modules[__name__], "SCRIPT", local)
+    monkeypatch.setattr(sys.modules[__name__], "REPO_ROOT", tmp_path)
+
+
 CANARY_BODY = "CANARY_" + "PRIVATE_BODY_MUST_NOT_APPEAR"
 
 
@@ -79,8 +94,8 @@ def _init_paths(tmp_path: Path) -> tuple[Path, Path, Path, Path]:
     backup = tmp_path / "trilium_src" / "backup-daily.db"
     backup.parent.mkdir(parents=True)
     _build_sample_db(backup)
-    snapshot = tmp_path / "snapshots" / "trilium_backup.db"
-    report = tmp_path / "snapshots" / "trilium_tree.md"
+    snapshot = tmp_path / "data" / "snapshots" / "trilium_backup.db"
+    report = snapshot.parent / "trilium_tree.md"
     return backup, snapshot, report, tmp_path / "config.local.toml"
 
 
@@ -166,8 +181,7 @@ def test_cli_overrides_config_paths(tmp_path: Path) -> None:
     backup, snapshot, report, cfg_path = _init_paths(tmp_path)
     other_backup = tmp_path / "other" / "backup.db"
     cfg_path.write_text(
-        "[sources.trilium]\n"
-        'backup_db_path = "' + other_backup.as_posix() + '"\n',
+        '[sources.trilium]\nbackup_db_path = "' + other_backup.as_posix() + '"\n',
         encoding="utf-8",
     )
     proc = _run_cli(
@@ -191,3 +205,64 @@ def test_cli_missing_backup_fails(tmp_path: Path) -> None:
     proc = _run_cli("--config", str(cfg_path), "--snapshot-db", str(tmp_path / "s.db"))
     assert proc.returncode != 0
     assert "backup_db_path" in proc.stderr
+
+
+@pytest.mark.parametrize(
+    "case", ["source_snapshot", "source_report", "same", "escape", "other", "hardlink"]
+)
+def test_reject_before_copy(tmp_path: Path, case: str) -> None:
+    backup, snapshot, report, _ = _init_paths(tmp_path)
+    snapshot.parent.mkdir(parents=True)
+    backup = backup.rename(snapshot.parent / backup.name)
+    snapshot.write_bytes(b"old")
+    before = backup.read_bytes()
+    if case == "source_snapshot":
+        snapshot = backup
+    elif case == "source_report":
+        report = backup
+    elif case == "same":
+        report = snapshot
+    elif case == "escape":
+        report = snapshot.parent / ".." / "bad.md"
+    elif case == "other":
+        snapshot = tmp_path / "other/data/snapshots/bad.db"
+    else:
+        report.hardlink_to(backup)
+    proc = _run_cli(
+        "--backup-db", str(backup), "--snapshot-db", str(snapshot), "--report", str(report)
+    )
+    assert proc.returncode != 0
+    assert backup.read_bytes() == before
+    assert (tmp_path / "data/snapshots/trilium_backup.db").read_bytes() == b"old"
+    assert not (tmp_path / "other").exists()
+    assert not (tmp_path / "data/bad.md").exists()
+
+
+def test_linked_directory(tmp_path: Path) -> None:
+    backup, snapshot, _, _ = _init_paths(tmp_path)
+    try:
+        (tmp_path / "data").symlink_to(backup.parent, target_is_directory=True)
+    except OSError:
+        pytest.skip("directory symlink unavailable")
+    assert _run_cli("--backup-db", str(backup)).returncode != 0
+    assert not snapshot.exists()
+
+
+def test_clones_cycle_and_deleted_branch(tmp_path: Path) -> None:
+    backup, _, report, _ = _init_paths(tmp_path)
+    with closing(sqlite3.connect(backup)) as conn:
+        conn.executescript("""
+            ALTER TABLE branches ADD COLUMN isDeleted INTEGER DEFAULT 0;
+            INSERT INTO branches VALUES ('clone', 'c1', 'essay1', 1, 0),
+              ('dup', 'c1', 'essay1', 2, 0), ('dead', 'template1', 'essay1', 3, 1),
+              ('cycle', 'root', 'c1', 4, 0);
+        """)
+    proc = _run_cli("--backup-db", str(backup))
+    assert proc.returncode == 0, proc.stderr
+    text = report.read_text(encoding="utf-8")
+    assert "notes=6 active=5 roots=1" in proc.stdout
+    assert "mermaid=1, text=4" in text
+    assert text.count("`c1`") == 2
+    assert text.count("`template1`") == text.count("`root`") == 1
+    assert "`root` | type=text | children=2 | descendants=4" in text
+    assert "`essay1` | type=mermaid | children=1" in text

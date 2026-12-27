@@ -160,13 +160,10 @@ def main() -> int:
     is_sm120 = bool(gpu and gpu["compute_cap"].startswith("12."))
     if torch_ok or ort_ok:
         embedding_device = "gpu"
-        route = "GPU 可用：sentence-transformers / onnxruntime-gpu"
+        route = "Torch CUDA 运算通过" if torch_ok else "ONNX 列出 CUDA provider，未验证推理"
     elif torch_ok is False or ort_ok is False:
         embedding_device = "gpu_unavailable"
-        route = (
-            "检测到 GPU 安装但 CUDA 不可用：RTX 5060 为 sm_120，需安装 cu128+ wheel"
-            "（torch>=2.6 cu128）或回退 CPU fastembed"
-        )
+        route = "未确认 CUDA 可用：sm_120 可检查 cu128+ wheel，或考虑 CPU fastembed"
     elif gpu and is_sm120:
         embedding_device = "pending_gpu_cu128_or_cpu"
         route = (
@@ -178,8 +175,9 @@ def main() -> int:
         route = "GPU 存在但 PyTorch/ONNX Runtime 尚未安装：按需安装 embed-gpu 或 embed-cpu"
     else:
         embedding_device = "cpu"
-        route = "未检测到可用 NVIDIA GPU：走 CPU fastembed 方案"
+        route = "未检测到可用 NVIDIA GPU：可考虑 CPU fastembed"
 
+    print("[INFO] embedding: 未验证，设备仅供参考；基础检查通过不代表 embedding 可用")
     print(f"[INFO] embedding_device: {embedding_device}")
     print(f"[INFO] embedding_route: {route}")
 

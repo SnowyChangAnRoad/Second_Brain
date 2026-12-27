@@ -35,9 +35,11 @@ def _sha8(rel_path: str) -> str:
 
 def test_parse_plain_note_uses_filename_title() -> None:
     doc = parse_plan_file(FIXTURE_DIR / PLAIN_REL, root=FIXTURE_DIR)
-    assert doc.id == "plan_2026_11_15_week03_rag_plan_" + hashlib.sha256(
-        PLAIN_REL.encode("utf-8")
-    ).hexdigest()[:8]
+    assert (
+        doc.id
+        == "plan_2026_11_15_week03_rag_plan_"
+        + hashlib.sha256(PLAIN_REL.encode("utf-8")).hexdigest()[:8]
+    )
     assert doc.title == "2026-11-15-week03-rag-plan"
     assert doc.source_type.value == "plan"
     assert doc.source_path == PLAIN_REL
@@ -67,9 +69,10 @@ def test_frontmatter_is_stripped_and_parsed() -> None:
     rel = "weekly/with-frontmatter.md"
     path = FIXTURE_DIR / "weekly" / "with-frontmatter.md"
     doc = parse_plan_file(path, root=FIXTURE_DIR)
-    assert doc.id == "plan_weekly_with_frontmatter_" + hashlib.sha256(
-        rel.encode("utf-8")
-    ).hexdigest()[:8]
+    assert (
+        doc.id
+        == "plan_weekly_with_frontmatter_" + hashlib.sha256(rel.encode("utf-8")).hexdigest()[:8]
+    )
     assert doc.title == "合成周计划"
     assert doc.tags == ["plan", "sample"]
     assert doc.source_path == rel
@@ -174,3 +177,49 @@ def test_sync_updates_changed_source_without_duplicates(tmp_path: Path) -> None:
     output_files = list((vault_root / "private" / "raw" / "plan").glob("*.md"))
     assert len(output_files) == 3
     assert "title: 合成周计划 v2" in written[0].read_text(encoding="utf-8")
+
+
+def test_mtime_metadata_and_body(tmp_path: Path) -> None:
+    import os
+
+    source = tmp_path / "source"
+    source.mkdir()
+    note = source / "demo.md"
+    vault = tmp_path / "vault"
+    body = "\n    code"
+    note.write_text("---\ntitle: Demo\ntags: sample\n---\n" + body, encoding="utf-8")
+    (target,) = sync_plan_vault(source, vault)
+    before = target.read_bytes(), target.stat().st_mtime_ns
+    first = parse_vault_markdown(
+        before[0].decode(), vault_path=target.relative_to(vault).as_posix()
+    )
+    assert first.body == body
+    assert first.frontmatter.tags == ["sample"]
+    os.utime(note, (1700000000, 1700000000))
+    assert sync_plan_vault(source, vault) == []
+    assert (target.read_bytes(), target.stat().st_mtime_ns) == before
+    note.write_text("---\ntitle: Edit\ntags: [sample, sample]\n---\n" + body, encoding="utf-8")
+    assert sync_plan_vault(source, vault) == [target]
+    edited = parse_vault_markdown(
+        target.read_text(encoding="utf-8"), vault_path=target.relative_to(vault).as_posix()
+    )
+    assert edited.frontmatter.source_hash == first.frontmatter.source_hash
+    assert edited.frontmatter.title == "Edit"
+    note.write_text(note.read_text(encoding="utf-8").replace("    code", "code"), encoding="utf-8")
+    assert sync_plan_vault(source, vault) == [target]
+    assert parse_plan_file(note, root=source).source_hash != first.frontmatter.source_hash
+
+
+def test_plan_conflict_prevents_partial_write(tmp_path: Path) -> None:
+    source = tmp_path / "source"
+    source.mkdir()
+    vault = tmp_path / "vault"
+    (source / "z.md").write_bytes(b"body")
+    (target,) = sync_plan_vault(source, vault)
+    other = target.read_bytes().replace(b"source_path: z.md", b"source_path: other.md")
+    target.write_bytes(other)
+    (source / "a.md").write_bytes(b"new")
+    with pytest.raises(ValueError, match="Conflicting"):
+        sync_plan_vault(source, vault)
+    assert list(target.parent.iterdir()) == [target]
+    assert target.read_bytes() == other

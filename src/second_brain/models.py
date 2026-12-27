@@ -135,7 +135,7 @@ class LintSeverity(StrEnum):
 def normalize_text(text: str) -> str:
     """Normalize line endings to LF and strip BOM / trailing whitespace."""
     cleaned = text.lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n")
-    return cleaned.strip()
+    return cleaned.rstrip()
 
 
 def compute_source_hash(text: str) -> str:
@@ -193,13 +193,45 @@ def _dedupe_str_list(value: Any) -> list[str]:
 # ---------------------------------------------------------------------------
 
 
-class SourceAnchor(BaseModel):
+class _SourceLocation(BaseModel):
+    source_type: SourceType
+    source_path: str = Field(..., min_length=1)
+
+    @model_validator(mode="after")
+    def _validate_location(self):
+        path = self.source_path
+        if self.source_type == SourceType.TRILIUM and re.fullmatch(r"trilium://[\w-]+", path):
+            return self
+        if (
+            not path.strip()
+            or ":" in path
+            or "\\" in path
+            or any(part in ("", ".", "..") for part in path.split("/"))
+        ):
+            raise ValueError("source_path 必须是相对路径或 Trilium 笔记锚点")
+        return self
+
+
+class _VisibleSource(_SourceLocation):
+    visibility: Visibility
+
+    @model_validator(mode="after")
+    def _enforce_source_visibility(self):
+        expected = {
+            SourceType.FIREFLY: Visibility.PUBLIC,
+            SourceType.PLAN: Visibility.PRIVATE,
+            SourceType.TRILIUM: Visibility.PRIVATE,
+        }.get(self.source_type)
+        if expected and self.visibility != expected:
+            raise ValueError(f"{self.source_type} 必须使用 visibility='{expected}'")
+        return self
+
+
+class SourceAnchor(_SourceLocation):
     """Provenance metadata anchoring a vault page or fact back to its origin."""
 
     model_config = ConfigDict(extra="forbid")
 
-    source_type: SourceType
-    source_path: str = Field(..., min_length=1)
     note_id: str | None = None
     date_created: str | None = None
     date_modified: str | None = None
@@ -220,7 +252,7 @@ class SourceAnchor(BaseModel):
         return self
 
 
-class VaultFrontmatter(BaseModel):
+class VaultFrontmatter(_VisibleSource):
     """Canonical YAML frontmatter for every Markdown file under `vault/`."""
 
     model_config = ConfigDict(extra="forbid")
@@ -228,10 +260,7 @@ class VaultFrontmatter(BaseModel):
     # --- Locked 10 core fields ---
     id: str = Field(..., min_length=1)
     title: str = Field(..., min_length=1)
-    source_type: SourceType
-    source_path: str = Field(..., min_length=1)
     source_hash: str
-    visibility: Visibility
     updated_at: str = Field(..., min_length=1)
     tags: list[str] = Field(default_factory=list)
     status: DocumentStatus = DocumentStatus.ACTIVE
@@ -311,7 +340,7 @@ class VaultFrontmatter(BaseModel):
         return data
 
 
-class SourceDocument(BaseModel):
+class SourceDocument(_VisibleSource):
     """Unified intermediate document emitted by all read-only source adapters."""
 
     model_config = ConfigDict(extra="forbid")
@@ -319,10 +348,7 @@ class SourceDocument(BaseModel):
     id: str = Field(..., min_length=1)
     title: str = Field(..., min_length=1)
     content: str
-    source_type: SourceType
-    source_path: str = Field(..., min_length=1)
     source_hash: str
-    visibility: Visibility
     updated_at: str = Field(..., min_length=1)
     tags: list[str] = Field(default_factory=list)
     status: DocumentStatus = DocumentStatus.ACTIVE
@@ -356,17 +382,6 @@ class SourceDocument(BaseModel):
     @classmethod
     def _normalize_str_lists(cls, value: Any) -> list[str]:
         return _dedupe_str_list(value)
-
-    @model_validator(mode="after")
-    def _enforce_source_visibility(self) -> SourceDocument:
-        if self.source_type == SourceType.FIREFLY and self.visibility != Visibility.PUBLIC:
-            raise ValueError("Firefly documents MUST have visibility='public'")
-        if (
-            self.source_type in (SourceType.PLAN, SourceType.TRILIUM)
-            and self.visibility != Visibility.PRIVATE
-        ):
-            raise ValueError(f"{self.source_type.value} documents MUST have visibility='private'")
-        return self
 
     def to_frontmatter(self, *, layer: VaultLayer = VaultLayer.RAW) -> VaultFrontmatter:
         """Convert to canonical VaultFrontmatter."""
@@ -445,7 +460,22 @@ def parse_vault_markdown(
         raise ValueError(f"Frontmatter must be a YAML mapping in '{vault_path}'")
 
     fm = VaultFrontmatter.model_validate(parsed)
-    body = text[match.end() :].replace("\r\n", "\n").replace("\r", "\n").strip()
+    # 只移除渲染器添加的一个分隔空行，保留正文自己的空行和缩进。
+    body = normalize_text(text[match.end() :]).removeprefix("\n")
+    vault_path = vault_path.replace("\\", "/")
+    parts = vault_path.removeprefix("vault/").split("/")
+    if (
+        len(parts) < 3
+        or parts[:2] != [fm.visibility, fm.layer]
+        or any(part in ("", ".", "..") or ":" in part for part in parts)
+    ):
+        raise ValueError("Vault 路径与可见性或层级不符")
+    if (
+        fm.layer == VaultLayer.RAW
+        and fm.source_type in (SourceType.FIREFLY, SourceType.PLAN, SourceType.TRILIUM)
+        and (len(parts) < 4 or parts[2] != fm.source_type)
+    ):
+        raise ValueError("Vault 原始文档目录与来源不符")
     digest = (
         compute_bytes_hash(file_bytes)
         if file_bytes is not None
@@ -454,7 +484,7 @@ def parse_vault_markdown(
     return VaultDocument(
         frontmatter=fm,
         body=body,
-        vault_path=vault_path.replace("\\", "/"),
+        vault_path=vault_path,
         file_hash=digest,
     )
 

@@ -141,9 +141,63 @@ def test_scan_paths_recurses_and_reports_forbidden(tmp_path: Path) -> None:
     secret.parent.mkdir(parents=True)
     secret.write_text("k = " + FAKE_SK_KEY, encoding="utf-8")
     hits = scan_paths([tmp_path / "vault"], repo_root=tmp_path)
-    assert PrivacyHit(path="vault/private/bad.md", line=0, rule="forbidden_path") in hits
-    assert PrivacyHit(path="vault/private/bad.md", line=1, rule="openai_sk_key") in hits
-    assert all(h.path != "vault/public/ok.md" for h in hits)
+    assert hits == [PrivacyHit("vault/private/bad.md", 0, "forbidden_path")]
+
+
+@pytest.mark.parametrize(
+    "value", ["lowercasesecret", "dummyZ5example", "abc[123]", "$abcd!", "{value}xyz"]
+)
+def test_secret_not_placeholder(value: str) -> None:
+    assert scan_text("API_" + "KEY=" + value) == [
+        PrivacyHit("<text>", 1, "generic_secret_assignment")
+    ]
+    assert scan_text("sk-" + "example" + "abcdefghijklmno")[0].rule == "openai_sk_key"
+
+
+@pytest.mark.parametrize("local", ["user", "sample", "dummy123", "test"])
+def test_email_exemption_requires_reserved_domain(local: str) -> None:
+    assert scan_text(local + "@" + "test.com")[0].rule == "email"
+
+
+@pytest.mark.parametrize(
+    "path", [r"VaULt\PRIVATE\a.md", "DATA/a.txt", "x/.ENV", "CONFIG.LOCAL.TOML"]
+)
+def test_windows_paths(path: str) -> None:
+    assert check_forbidden_path(path) == "forbidden_path"
+
+
+def test_tracked_errors_and_no_forbidden_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from second_brain.privacy import scan_tracked_files
+
+    for name in [".ENV", "blocked.md"]:
+        (tmp_path / name).write_bytes(b"synthetic")
+
+    def deny(path: Path) -> bytes:
+        assert path.name == "blocked.md"
+        raise PermissionError(FAKE_SK_KEY)
+
+    monkeypatch.setattr(Path, "read_bytes", deny)
+    listing = b".ENV\0.ENV\0blocked.md\0missing.md\0"
+    monkeypatch.setattr(
+        subprocess, "run", lambda *a, **kw: subprocess.CompletedProcess([], 0, listing)
+    )
+    assert scan_tracked_files(tmp_path) == [
+        PrivacyHit(".ENV", 0, "forbidden_path"),
+        PrivacyHit("blocked.md", 0, "read_error"),
+        PrivacyHit("missing.md", 0, "read_error"),
+    ]
+    assert scan_paths([tmp_path / ".ENV"] * 2, repo_root=tmp_path) == [
+        PrivacyHit(".ENV", 0, "forbidden_path")
+    ]
+
+
+def test_cli_missing_deduplicated(tmp_path: Path) -> None:
+    missing = str(tmp_path / "missing.md")
+    proc = _run_cli("--paths", missing, missing)
+    assert proc.returncode == 1
+    assert "missing.md:0:read_error" in proc.stdout and "hits=1" in proc.stdout
 
 
 # ---------------------------------------------------------------------------
