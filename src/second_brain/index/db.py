@@ -126,11 +126,53 @@ def load_vault_documents(vault_root: Path | str) -> list[VaultDocument]:
     return [load_vault_document(p, vault_root=root) for p in iter_vault_paths(root)]
 
 
-def _resolve_supersedes(conn: sqlite3.Connection, targets: list[str]) -> str | None:
-    """仅当 `supersedes` 长度为 1 且目标已入库时返回目标 ID。"""
+def _delete_vectors(conn: sqlite3.Connection, doc_id: str) -> None:
+    # vec0 没有外键，必须在级联删除映射之前取得 rowid。
+    rows = conn.execute(
+        "SELECT vec_rowid FROM chunk_vec_map WHERE doc_id = ?", (doc_id,)
+    ).fetchall()
+    if rows:
+        conn.executemany("DELETE FROM vec_chunks WHERE rowid = ?", rows)
+
+
+def _delete_page(conn: sqlite3.Connection, doc_id: str) -> None:
+    _delete_vectors(conn, doc_id)
+    conn.execute("DELETE FROM pages_fts WHERE doc_id = ?", (doc_id,))
+    conn.execute("DELETE FROM chunks_fts WHERE doc_id = ?", (doc_id,))
+    conn.execute(
+        "UPDATE links SET dst_doc_id = NULL, is_resolved = 0 WHERE dst_doc_id = ?", (doc_id,)
+    )
+    # 在外键清空页面引用之前，记录本页提及或指向本页的实体。
+    affected = conn.execute(
+        "SELECT entity_id FROM page_entities WHERE doc_id = ? "
+        "UNION SELECT entity_id FROM entities WHERE page_doc_id = ?",
+        (doc_id, doc_id),
+    ).fetchall()
+    conn.execute("DELETE FROM pages WHERE doc_id = ?", (doc_id,))
+    conn.executemany(
+        "DELETE FROM entities WHERE entity_id = ? AND page_doc_id IS NULL AND NOT EXISTS "
+        "(SELECT 1 FROM page_entities pe WHERE pe.entity_id = entities.entity_id)",
+        affected,
+    )
+
+
+def prune_missing_pages(conn: sqlite3.Connection, live_doc_ids: set[str]) -> None:
+    """仅在完整扫描成功后调用；空集合表示 Vault 确实为空。"""
+    missing = {row[0] for row in conn.execute("SELECT doc_id FROM pages")} - live_doc_ids
+    if missing:
+        with conn:
+            for doc_id in missing:
+                _delete_page(conn, doc_id)
+
+
+def _resolve_supersedes(
+    conn: sqlite3.Connection, targets: list[str], visibility: str
+) -> str | None:
     if len(targets) != 1:
         return None
-    row = conn.execute("SELECT doc_id FROM pages WHERE doc_id = ?", (targets[0],)).fetchone()
+    row = conn.execute(
+        "SELECT doc_id FROM pages WHERE doc_id = ? AND visibility = ?", (targets[0], visibility)
+    ).fetchone()
     return row["doc_id"] if row is not None else None
 
 
@@ -138,16 +180,16 @@ def index_document(conn: sqlite3.Connection, doc: VaultDocument) -> str:
     """写入单个文档的 pages 与 chunks，返回 insert / update / skip。"""
     fm = doc.frontmatter
     existing = conn.execute(
-        "SELECT file_hash FROM pages WHERE doc_id = ?", (fm.id,)
+        "SELECT file_hash, source_hash, visibility, layer, vault_path FROM pages WHERE doc_id = ?",
+        (fm.id,),
     ).fetchone()
-    if existing is not None and existing["file_hash"] == doc.file_hash:
+    if existing and existing["file_hash"] == doc.file_hash and existing["vault_path"] == doc.vault_path:
         return "skip"
 
-    chunks = chunk_markdown(
-        doc.body,
-        doc_id=fm.id,
-        visibility=fm.visibility,
-        layer=fm.layer,
+    replace_chunks = existing is None or existing["source_hash"] != fm.source_hash
+    chunks = (
+        chunk_markdown(doc.body, doc_id=fm.id, visibility=fm.visibility, layer=fm.layer)
+        if replace_chunks else []
     )
     page_row = (
         fm.id,
@@ -161,7 +203,7 @@ def index_document(conn: sqlite3.Connection, doc: VaultDocument) -> str:
         fm.title,
         fm.summary,
         fm.status.value,
-        _resolve_supersedes(conn, fm.supersedes),
+        _resolve_supersedes(conn, fm.supersedes, fm.visibility.value),
         json.dumps(fm.tags, ensure_ascii=False),
         json.dumps(fm.to_frontmatter_dict(), ensure_ascii=False, sort_keys=True),
         estimate_tokens(doc.body),
@@ -186,19 +228,62 @@ def index_document(conn: sqlite3.Connection, doc: VaultDocument) -> str:
         for c in chunks
     ]
     with conn:
-        conn.execute(
-            "DELETE FROM pages WHERE vault_path = ? AND doc_id != ?",
+        displaced = conn.execute(
+            "SELECT doc_id FROM pages WHERE vault_path = ? AND doc_id != ?",
             (doc.vault_path, fm.id),
-        )
+        ).fetchone()
+        if displaced:
+            _delete_page(conn, displaced[0])
+            if page_row[11] == displaced[0]:
+                page_row = (*page_row[:11], None, *page_row[12:])
         conn.execute(_PAGE_UPSERT, page_row)
-        conn.execute("DELETE FROM chunks WHERE doc_id = ?", (fm.id,))
-        conn.executemany(_CHUNK_INSERT, chunk_rows)
+        if existing is None or existing["visibility"] != fm.visibility.value:
+            # 目标可能晚于引用它的页面入库，或已迁移到另一 scope。
+            conn.execute(
+                "UPDATE pages SET supersedes_id = NULL "
+                "WHERE supersedes_id = ? AND visibility != ?",
+                (fm.id, fm.visibility.value),
+            )
+            conn.execute(
+                "UPDATE pages SET supersedes_id = ? WHERE visibility = ? "
+                "AND supersedes_id IS NOT ? "
+                "AND json_array_length(frontmatter_json, '$.supersedes') = 1 "
+                "AND json_extract(frontmatter_json, '$.supersedes[0]') = ?",
+                (fm.id, fm.visibility.value, fm.id, fm.id),
+            )
+        if replace_chunks:
+            if existing:
+                # embedder 已缓存旧映射，重分块后会按相同 ID 和内容哈希恢复映射。
+                hashes = {chunk.chunk_id: chunk.content_hash for chunk in chunks}
+                old = conn.execute(
+                    "SELECT m.vec_rowid, c.chunk_id, c.content_hash FROM chunks c "
+                    "JOIN chunk_vec_map m ON m.chunk_id = c.chunk_id WHERE c.doc_id = ?",
+                    (fm.id,),
+                ).fetchall()
+                conn.executemany(
+                    "DELETE FROM vec_chunks WHERE rowid = ?",
+                    [(r[0],) for r in old if hashes.get(r[1]) != r[2]],
+                )
+                conn.execute("DELETE FROM chunks WHERE doc_id = ?", (fm.id,))
+            conn.executemany(_CHUNK_INSERT, chunk_rows)
+        elif existing["visibility"] != fm.visibility.value or existing["layer"] != fm.layer.value:
+            conn.execute(
+                "UPDATE chunks SET visibility = ?, layer = ? WHERE doc_id = ?",
+                (fm.visibility.value, fm.layer.value, fm.id),
+            )
+            if existing["visibility"] != fm.visibility.value:
+                conn.execute(
+                    "UPDATE chunk_vec_map SET visibility = ? WHERE doc_id = ?",
+                    (fm.visibility.value, fm.id),
+                )
     return "update" if existing is not None else "insert"
 
 
 def index_vault(conn: sqlite3.Connection, vault_root: Path | str) -> dict[str, int]:
     """全量扫描 Vault 并写入索引，返回各动作计数。"""
     counts = {"insert": 0, "update": 0, "skip": 0}
-    for doc in load_vault_documents(vault_root):
+    docs = load_vault_documents(vault_root)
+    for doc in docs:
         counts[index_document(conn, doc)] += 1
+    prune_missing_pages(conn, {doc.frontmatter.id for doc in docs})
     return counts

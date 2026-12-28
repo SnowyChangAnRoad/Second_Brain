@@ -175,6 +175,49 @@ def test_modifying_one_document_changes_only_related_tables(
     assert before["page_entities"] == after["page_entities"]
 
 
+def test_deleted_document_and_graph_match_clean_build(vault: Path, tmp_path: Path) -> None:
+    _write_doc(
+        vault, PUBLIC_B, doc_id="ff_beta", title="乙文档",
+        body=BODY_B + " [[甲文档]]", tags=["乙独有标签"],
+    )
+    model = FakeEmbedder()
+    conn = index_db.init_db(tmp_path / "incremental.db")
+    try:
+        verify.build_full_index(conn, vault, model)
+        assert conn.execute("SELECT count(*) FROM links WHERE is_resolved = 1").fetchone()[0] == 2
+        assert conn.execute("SELECT count(*) FROM entities").fetchone()[0] > 0
+        (vault / PUBLIC_B).unlink()
+        counts = verify.build_full_index(conn, vault, model)
+        assert counts["skip"] == 2 and counts["embedded"] == 0
+        assert not verify.scope_integrity_issues(conn)
+        links = conn.execute("SELECT src_doc_id, dst_doc_id, is_resolved FROM links")
+        assert [tuple(row) for row in links] == [("ff_alpha", None, 0)]
+        incremental = verify.collect_digest(conn)
+    finally:
+        conn.close()
+    fresh = index_db.init_db(tmp_path / "fresh.db")
+    try:
+        verify.build_full_index(fresh, vault, model)
+        assert incremental == verify.collect_digest(fresh)
+    finally:
+        fresh.close()
+
+
+def test_cli_without_db_uses_temporary_directory(vault: Path, monkeypatch) -> None:
+    assert verify.build_parser().parse_args([]).db is None
+    targets = []
+    original = verify.run_verification
+
+    def capture(root, target, model, **kwargs):
+        assert target.parent.is_dir() and target.parent.name.startswith("verify-rebuild-")
+        targets.append(target)
+        return original(root, target, model, **kwargs)
+
+    monkeypatch.setattr(verify, "run_verification", capture)
+    assert verify.main(["--vault", str(vault)]) == 0
+    assert len(targets) == 1 and not targets[0].parent.exists()
+
+
 def test_public_document_must_not_link_into_private(vault: Path, tmp_path: Path) -> None:
     db_path = tmp_path / "brain.db"
     verify.run_verification(vault, db_path, FakeEmbedder())

@@ -167,10 +167,10 @@ def make_entity_id(normalized_name: str, entity_type: EntityType, visibility: st
 
 
 def _entity_rows(doc: VaultDocument) -> list[tuple[str, str, str]]:
-    """解析 frontmatter `entities`，按稳定实体 ID 去重。"""
+    """显式实体与标签共用概念实体，归一化后优先保留显式名称。"""
     visibility = doc.frontmatter.visibility.value
     rows: dict[str, tuple[str, str, str]] = {}
-    for name in doc.frontmatter.entities:
+    for name in (*doc.frontmatter.entities, *doc.frontmatter.tags):
         display = name.strip()
         normalized = normalize_entity_name(display)
         if not normalized:
@@ -243,14 +243,13 @@ def sync_document(
     *,
     targets: TargetIndex | None = None,
 ) -> dict[str, int]:
-    """重写单个文档的 links 与 page_entities，返回写入条数。
-
-    `pages` 必须已由 chunk/FTS 层写入；本函数不改动 `chunks`、FTS 与向量，
-    因此不会触发向量映射的级联失效。
-    """
+    """按当前目标集合校正关系，返回同步后的关系数量。"""
     fm = doc.frontmatter
     visibility = fm.visibility.value
-    if conn.execute("SELECT 1 FROM pages WHERE doc_id = ?", (fm.id,)).fetchone() is None:
+    page = conn.execute(
+        "SELECT tags_json, supersedes_id FROM pages WHERE doc_id = ?", (fm.id,)
+    ).fetchone()
+    if page is None:
         raise ValueError(f"页面 '{fm.id}' 尚未写入 pages，请先索引该文档")
 
     index = targets if targets is not None else build_target_index_from_db(conn)
@@ -259,33 +258,50 @@ def sync_document(
         raw_target: str, link_type: str, context: str
     ) -> tuple[str, str | None, str, str, str, str, int]:
         dst = index.resolve(raw_target, visibility)
+        # supersedes 只接受原始文档 ID，不能用同名标题或别名替代。
+        if link_type == "supersedes" and dst != raw_target:
+            dst = None
         return (fm.id, dst, raw_target, link_type, visibility, context, int(dst is not None))
 
     links = [_link_row(link.raw_target, "wikilink", link.context) for link in parse_wikilinks(doc.body)]
-    links.extend(_link_row(raw_target, "supersedes", "") for raw_target in fm.supersedes)
-
+    supersedes = [_link_row(target, "supersedes", "") for target in fm.supersedes]
+    links.extend(supersedes)
+    supersedes_id = supersedes[0][1] if len(supersedes) == 1 else None
+    stored_links = conn.execute(
+        "SELECT src_doc_id, dst_doc_id, raw_target, link_type, visibility, context, is_resolved "
+        "FROM links WHERE src_doc_id = ? ORDER BY link_id", (fm.id,),
+    )
+    links_changed = [tuple(row) for row in stored_links] != links
     entities = _entity_rows(doc)
+    existing = {
+        row[0]: row[1] for row in conn.execute(
+            "SELECT entity_id, mention_count FROM page_entities WHERE doc_id = ?", (fm.id,)
+        )
+    }
     tags_json = json.dumps(extract_tags(doc), ensure_ascii=False)
     with conn:
-        conn.execute("DELETE FROM links WHERE src_doc_id = ?", (fm.id,))
-        conn.execute("DELETE FROM page_entities WHERE doc_id = ?", (fm.id,))
-        conn.execute(
-            "UPDATE pages SET tags_json = ? WHERE doc_id = ? AND tags_json != ?",
-            (tags_json, fm.id, tags_json),
-        )
-        if links:
-            conn.executemany(_LINK_INSERT, links)
-        entity_ids = [
-            _ensure_entity(conn, entity_id, name, normalized, visibility, fm.updated_at)
-            for entity_id, name, normalized in entities
-        ]
-        if entity_ids:
-            conn.executemany(
-                "INSERT OR REPLACE INTO page_entities (doc_id, entity_id, mention_count) "
-                "VALUES (?, ?, 1)",
-                [(fm.id, entity_id) for entity_id in entity_ids],
+        if tuple(page) != (tags_json, supersedes_id):
+            conn.execute(
+                "UPDATE pages SET tags_json = ?, supersedes_id = ? WHERE doc_id = ?",
+                (tags_json, supersedes_id, fm.id),
             )
-    return {"links": len(links), "entities": len(entity_ids), "page_entities": len(entity_ids)}
+        if links_changed:
+            conn.execute("DELETE FROM links WHERE src_doc_id = ?", (fm.id,))
+            conn.executemany(_LINK_INSERT, links)
+        for entity_id, name, normalized in entities:
+            if entity_id not in existing:
+                entity_id = _ensure_entity(conn, entity_id, name, normalized, visibility, fm.updated_at)
+            if existing.pop(entity_id, None) != 1:
+                conn.execute(
+                    "INSERT OR REPLACE INTO page_entities (doc_id, entity_id, mention_count) "
+                    "VALUES (?, ?, 1)", (fm.id, entity_id),
+                )
+        if existing:
+            conn.executemany(
+                "DELETE FROM page_entities WHERE doc_id = ? AND entity_id = ?",
+                [(fm.id, entity_id) for entity_id in existing],
+            )
+    return {"links": len(links), "entities": len(entities), "page_entities": len(entities)}
 
 
 def sync_vault(conn: sqlite3.Connection, vault_root: Path | str) -> dict[str, int]:

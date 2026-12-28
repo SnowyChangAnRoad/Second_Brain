@@ -71,6 +71,37 @@ def _sync_one(conn, vault: Path, rel: str) -> str:
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.parametrize("table", ["pages_fts", "chunks_fts"])
+@pytest.mark.parametrize("column, stale", [("visibility", "private"), ("layer", "wiki")])
+def test_sync_repairs_stale_scope_and_layer(tmp_path: Path, conn, table, column, stale) -> None:
+    vault = tmp_path / "vault"
+    _write_doc(vault, PUBLIC_REL, doc_id="ff_hybrid", body="同步测试")
+    sync_vault(conn, vault)
+    conn.execute(f"UPDATE {table} SET {column} = ?", (stale,))
+    assert sync_vault(conn, vault)["update"] == 1
+    assert tuple(conn.execute(f"SELECT visibility, layer FROM {table}").fetchone()) == (
+        "public", "raw",
+    )
+    before = conn.total_changes
+    assert sync_vault(conn, vault)["skip"] == 1
+    assert conn.total_changes == before
+
+
+@pytest.mark.parametrize("table", ["pages_fts", "chunks_fts"])
+def test_sync_repairs_duplicate_rows(tmp_path: Path, conn, table) -> None:
+    vault = tmp_path / "vault"
+    _write_doc(vault, PUBLIC_REL, doc_id="ff_hybrid", body="duplicatecheck")
+    sync_vault(conn, vault)
+    conn.execute(f"INSERT INTO {table} SELECT * FROM {table}")
+    assert conn.execute(f"SELECT count(*) FROM {table}").fetchone()[0] == 2
+    assert sync_vault(conn, vault)["update"] == 1
+    assert len(search_pages(conn, "duplicatecheck")) == 1
+    assert len(search_chunks(conn, "duplicatecheck")) == 1
+    before = conn.total_changes
+    assert sync_vault(conn, vault)["skip"] == 1
+    assert conn.total_changes == before
+
+
 def test_chinese_query_hits_pages_and_chunks(tmp_path: Path, conn) -> None:
     vault = tmp_path / "vault"
     _write_doc(

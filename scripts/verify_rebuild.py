@@ -8,9 +8,10 @@
 
 用法：
   uv run python scripts/verify_rebuild.py
-  uv run python scripts/verify_rebuild.py --vault vault --db data/brain.db
+  uv run python scripts/verify_rebuild.py --vault vault --db data/verify-only.db
   uv run python scripts/verify_rebuild.py --embedder real   # 需本地模型缓存
 
+默认使用临时数据库；显式传入 --db 会删除并重建指定文件。
 默认使用确定性 fake embedder，离线即可完成验收；真实模型 smoke 由人工单独执行。
 输出只包含行数、哈希前缀与计数，不打印私有正文、绝对路径或完整向量。
 """
@@ -38,7 +39,6 @@ from second_brain.index import embedder as embedder_module  # noqa: E402
 from second_brain.models import VaultDocument  # noqa: E402
 
 DEFAULT_VAULT = REPO_ROOT / "vault"
-DEFAULT_DB = REPO_ROOT / "data" / "brain.db"
 DEFAULT_BATCH_SIZE = embedder_module.DEFAULT_BATCH_SIZE
 
 # 摘要覆盖的全部派生表，顺序固定，保证输出稳定。
@@ -482,7 +482,7 @@ def _sanitize(message: str, vault_root: Path, db_path: Path) -> str:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Second Brain M2.5 删库重建与幂等验收")
     parser.add_argument("--vault", type=Path, default=DEFAULT_VAULT, help="Vault 根目录")
-    parser.add_argument("--db", type=Path, default=DEFAULT_DB, help="派生索引数据库路径")
+    parser.add_argument("--db", type=Path, help="删除并重建指定库；省略时使用临时库")
     parser.add_argument(
         "--embedder",
         choices=("fake", "real"),
@@ -501,12 +501,20 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     vault_root = args.vault.resolve()
-    db_path = args.db.resolve()
+    from tempfile import TemporaryDirectory
+
     if not vault_root.is_dir():
         print(f"FAIL: vault 目录不存在: {vault_root.name}")
         return 1
-    embedder = embedder_module.create_embedder(args.model, fake=args.embedder == "fake")
+    if args.db is None:
+        with TemporaryDirectory(prefix="verify-rebuild-") as directory:
+            return _verify(args, vault_root, Path(directory) / "verify.db")
+    return _verify(args, vault_root, args.db.resolve())
+
+
+def _verify(args: argparse.Namespace, vault_root: Path, db_path: Path) -> int:
     try:
+        embedder = embedder_module.create_embedder(args.model, fake=args.embedder == "fake")
         report = run_verification(vault_root, db_path, embedder, batch_size=args.batch_size)
     except Exception as exc:  # 环境或数据错误必须以非零退出码暴露
         print(f"FAIL: {type(exc).__name__}: {_sanitize(str(exc), vault_root, db_path)}")

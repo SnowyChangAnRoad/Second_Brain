@@ -80,6 +80,47 @@ def conn(tmp_path: Path):
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.parametrize("source, target", [(PUBLIC_A, PUBLIC_B), (PUBLIC_B, PUBLIC_A)])
+def test_full_sync_resolves_in_either_order(tmp_path: Path, conn, source, target) -> None:
+    vault = tmp_path / "vault"
+    src = Path(source).stem
+    dst = Path(target).stem
+    _write_doc(vault, source, doc_id=src, body=f"[[{dst}]]", supersedes=[dst], entities=["共享"])
+    path = _write_doc(vault, target, doc_id=dst, body="目标", entities=["共享", "独有"])
+    sql = "SELECT supersedes_id FROM pages WHERE doc_id = ?"
+    _build(conn, vault)
+    assert conn.execute(sql, (src,)).fetchone()[0] == dst
+    before = conn.total_changes
+    _build(conn, vault)
+    assert conn.total_changes == before
+
+    path.unlink()
+    _build(conn, vault)
+    assert conn.execute(sql, (src,)).fetchone()[0] is None
+    assert [(r["dst_doc_id"], r["is_resolved"]) for r in _links(conn, src)] == [(None, 0)] * 2
+    assert [r[0] for r in conn.execute("SELECT name FROM entities")] == ["共享"]
+    assert not conn.execute("PRAGMA foreign_key_check").fetchall()
+
+    _write_doc(vault, target, doc_id=dst, body="恢复目标")
+    _build(conn, vault)
+    assert conn.execute(sql, (src,)).fetchone()[0] == dst
+    assert [(r["dst_doc_id"], r["is_resolved"]) for r in _links(conn, src)] == [(dst, 1)] * 2
+
+
+def test_full_sync_clears_invalid_supersedes(tmp_path: Path, conn) -> None:
+    vault = tmp_path / "vault"
+    _write_doc(vault, PUBLIC_A, doc_id="ff_alpha", body="甲", supersedes=["plan_delta"])
+    _write_doc(vault, PUBLIC_B, doc_id="ff_beta", body="乙", supersedes=["ff_alpha", "ff_missing"])
+    _write_doc(vault, PRIVATE_REL, doc_id="plan_delta", body="丙",
+               visibility=Visibility.PRIVATE, source_type=SourceType.PLAN)
+    fts.sync_vault(conn, vault)
+    conn.execute("UPDATE pages SET supersedes_id = 'plan_delta'")
+    graph.sync_vault(conn, vault)
+    assert not conn.execute("SELECT 1 FROM pages WHERE supersedes_id IS NOT NULL").fetchall()
+    assert _links(conn, "ff_alpha")[0]["is_resolved"] == 0
+    assert [r["is_resolved"] for r in _links(conn, "ff_beta")] == [1, 0]
+
+
 def test_parse_wikilinks_keeps_real_target() -> None:
     links = graph.parse_wikilinks("见 [[ff_beta]] 与 [[ff_gamma|伽马笔记]]。\n\n另见 [[ff_missing]]。")
 
@@ -184,6 +225,50 @@ def test_tags_keep_order_and_dedupe(tmp_path: Path, conn) -> None:
 # ---------------------------------------------------------------------------
 # 实体
 # ---------------------------------------------------------------------------
+
+
+def test_tag_only_update_and_noop_sync(tmp_path: Path, conn) -> None:
+    vault = tmp_path / "vault"
+    _write_doc(vault, PUBLIC_A, doc_id="ff_alpha", body="[[ff_beta]]", tags=["旧标签", "共享"])
+    _write_doc(vault, PUBLIC_B, doc_id="ff_beta", body="乙", entities=["共享"])
+    _build(conn, vault)
+    assert {r["name"] for r in graph.list_entities(conn, "ff_alpha")} == {"旧标签", "共享"}
+    link_id = conn.execute("SELECT link_id FROM links").fetchone()[0]
+
+    _write_doc(
+        vault, PUBLIC_A, doc_id="ff_alpha", body="[[ff_beta]]",
+        tags=["新标签", "RAG"], entities=["rag"],
+    )
+    _build(conn, vault)
+    assert {r["name"] for r in graph.list_entities(conn, "ff_alpha")} == {"新标签", "rag"}
+    assert {r[0] for r in conn.execute("SELECT name FROM entities")} == {"新标签", "rag", "共享"}
+    assert conn.execute("SELECT link_id FROM links").fetchone()[0] == link_id
+    before = conn.total_changes
+    graph.sync_vault(conn, vault)
+    assert conn.total_changes == before
+
+
+def test_late_id_and_alias_change_recheck_unchanged_source(tmp_path: Path, conn) -> None:
+    vault = tmp_path / "vault"
+    _write_doc(
+        vault, PUBLIC_A, doc_id="ff_alpha", body="[[旧名]] [[新名]] [[ff_beta]]",
+        supersedes=["ff_beta"],
+    )
+    _write_doc(vault, PUBLIC_C, doc_id="ff_gamma", body="丙", aliases=["旧名", "ff_beta"])
+    _build(conn, vault)
+    sql = "SELECT supersedes_id FROM pages WHERE doc_id = 'ff_alpha'"
+    assert conn.execute(sql).fetchone()[0] is None
+    assert [(r["dst_doc_id"], r["is_resolved"]) for r in _links(conn, "ff_alpha")] == [
+        ("ff_gamma", 1), (None, 0), ("ff_gamma", 1), (None, 0),
+    ]
+
+    _write_doc(vault, PUBLIC_C, doc_id="ff_gamma", body="丙", aliases=["新名", "ff_beta"])
+    _write_doc(vault, PUBLIC_B, doc_id="ff_beta", body="乙")
+    _build(conn, vault)
+    assert conn.execute(sql).fetchone()[0] == "ff_beta"
+    assert [(r["dst_doc_id"], r["is_resolved"]) for r in _links(conn, "ff_alpha")] == [
+        (None, 0), ("ff_gamma", 1), ("ff_beta", 1), ("ff_beta", 1),
+    ]
 
 
 def test_entities_are_reused_across_documents(tmp_path: Path, conn) -> None:

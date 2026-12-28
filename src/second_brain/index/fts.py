@@ -32,98 +32,51 @@ def _stored_chunks(conn: sqlite3.Connection, doc_id: str) -> list[sqlite3.Row]:
     ).fetchall()
 
 
-def _page_fts_rows(conn: sqlite3.Connection, doc_id: str) -> list[sqlite3.Row]:
-    return conn.execute(
-        f"SELECT {_PAGE_SEG_COLUMNS} FROM pages_fts WHERE doc_id = ?", (doc_id,)
-    ).fetchall()
-
-
-def _chunk_fts_rows(conn: sqlite3.Connection, doc_id: str) -> list[sqlite3.Row]:
-    return conn.execute(
-        f"SELECT chunk_id, {_CHUNK_SEG_COLUMNS} FROM chunks_fts WHERE doc_id = ?", (doc_id,)
-    ).fetchall()
-
-
-def _expected_chunk_segments(
-    conn: sqlite3.Connection, doc_id: str
-) -> dict[str, tuple[str, str]]:
-    return {
-        row["chunk_id"]: (tokenize(row["heading_path"]), tokenize(row["content"]))
-        for row in _stored_chunks(conn, doc_id)
-    }
-
-
-def _actual_chunk_segments(conn: sqlite3.Connection, doc_id: str) -> dict[str, tuple[str, str]]:
-    return {
-        row["chunk_id"]: (row["heading_path_seg"], row["content_seg"])
-        for row in _chunk_fts_rows(conn, doc_id)
-    }
-
-
-def _fts_matches(conn: sqlite3.Connection, doc: VaultDocument) -> bool:
-    """FTS 行与当前文档及已存分块是否完全一致（无需重建）。"""
-    doc_id = doc.frontmatter.id
-    page_rows = _page_fts_rows(conn, doc_id)
-    if len(page_rows) != 1 or tuple(page_rows[0]) != _page_segments(doc):
-        return False
-    expected = _expected_chunk_segments(conn, doc_id)
-    actual = _actual_chunk_segments(conn, doc_id)
-    return len(expected) == len(actual) and expected == actual
-
-
-def _sync_page_fts(conn: sqlite3.Connection, doc: VaultDocument) -> None:
-    """仅在分词字段变化时替换页面级 FTS 行，避免无意义重建。"""
-    fm = doc.frontmatter
-    segments = _page_segments(doc)
-    existing = _page_fts_rows(conn, fm.id)
-    if len(existing) == 1 and tuple(existing[0]) == segments:
-        return
-    conn.execute("DELETE FROM pages_fts WHERE doc_id = ?", (fm.id,))
-    conn.execute(
-        "INSERT INTO pages_fts (doc_id, visibility, layer, "
-        f"{_PAGE_SEG_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?)",
-        (fm.id, fm.visibility.value, fm.layer.value, *segments),
-    )
-
-
-def _sync_chunks_fts(conn: sqlite3.Connection, doc: VaultDocument) -> None:
-    """仅在分块分词字段变化时替换块级 FTS 行，重复运行不产生重复命中。"""
-    fm = doc.frontmatter
-    expected = _expected_chunk_segments(conn, fm.id)
-    actual = _actual_chunk_segments(conn, fm.id)
-    if len(expected) == len(actual) and expected == actual:
-        return
-    conn.execute("DELETE FROM chunks_fts WHERE doc_id = ?", (fm.id,))
-    conn.executemany(
-        "INSERT INTO chunks_fts (chunk_id, doc_id, visibility, layer, "
-        f"{_CHUNK_SEG_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?)",
-        [
-            (chunk_id, fm.id, fm.visibility.value, fm.layer.value, *segments)
-            for chunk_id, segments in expected.items()
-        ],
-    )
-
-
 def sync_document(conn: sqlite3.Connection, doc: VaultDocument) -> str:
     """同步单个文档的 pages/chunks 与 FTS 行，返回 insert / update / skip。"""
-    prior = conn.execute(
-        "SELECT file_hash FROM pages WHERE doc_id = ?", (doc.frontmatter.id,)
-    ).fetchone()
-    if prior is not None and prior["file_hash"] == doc.file_hash and _fts_matches(conn, doc):
-        return "skip"
-
-    db.index_document(conn, doc)
+    action = db.index_document(conn, doc)
+    fm = doc.frontmatter
+    page = (fm.id, fm.visibility.value, fm.layer.value, *_page_segments(doc))
+    chunks = [
+        (row["chunk_id"], fm.id, fm.visibility.value, fm.layer.value,
+         tokenize(row["heading_path"]), tokenize(row["content"]))
+        for row in _stored_chunks(conn, fm.id)
+    ]
+    stored_pages = conn.execute(
+        f"SELECT doc_id, visibility, layer, {_PAGE_SEG_COLUMNS} FROM pages_fts WHERE doc_id = ?",
+        (fm.id,),
+    )
+    stored_chunks = conn.execute(
+        f"SELECT chunk_id, doc_id, visibility, layer, {_CHUNK_SEG_COLUMNS} "
+        "FROM chunks_fts WHERE doc_id = ? ORDER BY chunk_id", (fm.id,),
+    )
+    page_changed = [tuple(row) for row in stored_pages] != [page]
+    chunks_changed = [tuple(row) for row in stored_chunks] != sorted(chunks)
+    if not page_changed and not chunks_changed:
+        return action
     with conn:
-        _sync_page_fts(conn, doc)
-        _sync_chunks_fts(conn, doc)
-    return "update" if prior is not None else "insert"
+        if page_changed:
+            conn.execute("DELETE FROM pages_fts WHERE doc_id = ?", (fm.id,))
+            conn.execute(
+                f"INSERT INTO pages_fts (doc_id, visibility, layer, {_PAGE_SEG_COLUMNS}) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?)", page,
+            )
+        if chunks_changed:
+            conn.execute("DELETE FROM chunks_fts WHERE doc_id = ?", (fm.id,))
+            conn.executemany(
+                f"INSERT INTO chunks_fts (chunk_id, doc_id, visibility, layer, {_CHUNK_SEG_COLUMNS}) "
+                "VALUES (?, ?, ?, ?, ?, ?)", chunks,
+            )
+    return "insert" if action == "insert" else "update"
 
 
 def sync_vault(conn: sqlite3.Connection, vault_root: Path | str) -> dict[str, int]:
     """全量同步 Vault 到 pages/chunks 与 FTS，返回各动作计数。"""
     counts = {"insert": 0, "update": 0, "skip": 0}
-    for doc in db.load_vault_documents(vault_root):
+    docs = db.load_vault_documents(vault_root)
+    for doc in docs:
         counts[sync_document(conn, doc)] += 1
+    db.prune_missing_pages(conn, {doc.frontmatter.id for doc in docs})
     return counts
 
 

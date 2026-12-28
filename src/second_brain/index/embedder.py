@@ -66,7 +66,7 @@ class FakeEmbedder:
     ) -> None:
         if dimension <= 0:
             raise ValueError("dimension must be positive")
-        self._model_name = model_name
+        self._model_name = f"fake/{model_name}"
         self._dimension = dimension
 
     @property
@@ -282,20 +282,25 @@ def ensure_model_meta(conn: sqlite3.Connection, embedder: Embedder) -> None:
 
     stored_model = _meta_get(conn, "embedding_model")
     stored_dim = _meta_get(conn, "embedding_dim")
-    if stored_model is not None and stored_model != embedder.model_name:
-        existing = conn.execute("SELECT count(*) AS n FROM chunk_vec_map").fetchone()["n"]
-        if existing:
-            raise EmbeddingError(
-                f"数据库已有 {existing} 条 {stored_model} 向量，拒绝混用 {embedder.model_name}；"
-                "请删除 data/brain.db 后全量重建"
-            )
+    kind = "fake" if isinstance(embedder, FakeEmbedder) else "real"
+    stored_kind = _meta_get(conn, "embedding_kind")
+    if (stored_model, stored_kind) != (embedder.model_name, kind) and conn.execute(
+        "SELECT 1 FROM chunk_vec_map LIMIT 1"
+    ).fetchone():
+        if stored_kind is None or stored_model is None:
+            raise EmbeddingError("旧索引向量身份不明确，拒绝混用；请在新库全量重建")
+        raise EmbeddingError(
+            f"已有 {stored_kind}:{stored_model}，拒绝混用 {kind}:{embedder.model_name}；"
+            "请在新库全量重建"
+        )
     if stored_dim is not None and stored_dim != str(embedder.dimension):
         raise EmbeddingError(
             f"数据库记录的 embedding_dim={stored_dim} 与当前维度 {embedder.dimension} 不一致"
         )
 
-    if stored_model != embedder.model_name or stored_dim != str(embedder.dimension):
+    if (stored_model, stored_kind, stored_dim) != (embedder.model_name, kind, str(table_dim)):
         with conn:
+            _meta_set(conn, "embedding_kind", kind)
             _meta_set(conn, "embedding_model", embedder.model_name)
             _meta_set(conn, "embedding_dim", str(embedder.dimension))
 
@@ -433,43 +438,29 @@ def _sync_vectors(
     mapped = _load_mapped_rowids(conn, doc_id, embedder.model_name)
     counts = {"embedded": 0, "skipped": 0, "reused": 0, "removed": 0}
     pending: list[_ChunkRow] = []
-    kept_rowids: set[int] = set()
-
+    # 元数据更新保留映射；仅正文重分块后才需恢复未变块的映射。
+    stale = {ref.vec_rowid for ref in reusable.values()} - mapped
     with conn:
-        # 1. 正文未变的 chunk 复用旧向量（chunks 被重建导致映射被外键级联删除）。
         for chunk in chunks:
             ref = reusable.get(chunk.chunk_id)
-            if ref is not None and ref.content_hash == chunk.content_hash:
-                kept_rowids.add(ref.vec_rowid)
-                if ref.vec_rowid in mapped:
-                    counts["skipped"] += 1
-                    continue
+            if ref is None or ref.content_hash != chunk.content_hash:
+                pending.append(chunk)
+            elif ref.vec_rowid in mapped:
+                counts["skipped"] += 1
+            else:
                 conn.execute(
-                    "INSERT OR REPLACE INTO chunk_vec_map "
+                    "INSERT INTO chunk_vec_map "
                     "(vec_rowid, chunk_id, doc_id, visibility, model_name, updated_at) "
                     "VALUES (?, ?, ?, ?, ?, ?)",
-                    (
-                        ref.vec_rowid,
-                        chunk.chunk_id,
-                        doc_id,
-                        chunk.visibility,
-                        embedder.model_name,
-                        ref.updated_at,
-                    ),
+                    (ref.vec_rowid, chunk.chunk_id, doc_id, chunk.visibility,
+                     embedder.model_name, ref.updated_at),
                 )
+                conn.execute(
+                    "UPDATE chunks SET embedded_at = ? WHERE chunk_id = ?",
+                    (ref.updated_at, chunk.chunk_id),
+                )
+                stale.remove(ref.vec_rowid)
                 counts["reused"] += 1
-                continue
-            if chunk.chunk_id in mapped:
-                counts["skipped"] += 1
-                continue
-            pending.append(chunk)
-
-        # 2. 正文变化或 chunk 被删除时清理旧向量，避免孤儿向量。
-        stale = [
-            ref.vec_rowid
-            for ref in reusable.values()
-            if ref.vec_rowid not in kept_rowids and ref.vec_rowid not in mapped
-        ]
         if stale:
             conn.executemany("DELETE FROM vec_chunks WHERE rowid = ?", [(r,) for r in stale])
             counts["removed"] += len(stale)
@@ -537,14 +528,19 @@ def sync_vault(
         "removed": 0,
         "orphan_vectors": 0,
     }
+    live_doc_ids: set[str] = set()
     for doc in db.load_vault_documents(vault_root):
         counts = sync_document(conn, doc, embedder, batch_size=batch_size)
+        live_doc_ids.add(doc.frontmatter.id)
         for key in ("insert", "update", "skip", "reused", "removed"):
             totals[key] += counts.get(key, 0)
         totals["embedded"] += counts.get("embedded", 0)
         totals["skipped_vectors"] += counts.get("skipped", 0)
+    if not Path(vault_root).is_dir():
+        raise FileNotFoundError("Vault 根目录不存在，已取消清理")
     ensure_model_meta(conn, embedder)
     with conn:
+        db.prune_missing_pages(conn, live_doc_ids)
         totals["orphan_vectors"] = sweep_orphan_vectors(conn)
     return totals
 
@@ -577,44 +573,31 @@ def search_chunks_by_vector(
     limit: int = 10,
     oversample: int = 4,
 ) -> list[dict[str, Any]]:
-    """最小向量查询；JOIN `chunk_vec_map`/`chunks`/`pages` 三重校验 visibility。
-
-    sqlite-vec 的 KNN 先截断再过滤，因此按 `oversample` 放大候选集，
-    再用 SQL 过滤 scope；返回顺序按距离升序，结果稳定。
-    """
+    """先按模型、文档归属和三表可见性限定 KNN 的 rowid 集合。"""
     if not query.strip() or limit <= 0:
         return []
     ensure_model_meta(conn, embedder)
     probe = embedder.embed_texts([query])
     validate_vectors(embedder, probe, expected_count=1)
 
-    fetch = max(limit + 10, limit * max(1, oversample))
-    candidates = conn.execute(
-        "SELECT rowid AS vec_rowid, distance FROM vec_chunks "
-        "WHERE embedding MATCH ? AND k = ? ORDER BY distance",
-        (_to_sql_vector(probe[0]), fetch),
-    ).fetchall()
-    if not candidates:
-        return []
-
-    distances = {int(row["vec_rowid"]): float(row["distance"]) for row in candidates}
-    placeholders = ",".join("?" for _ in distances)
-    params: list[Any] = list(distances)
-    clause = ""
-    if scope != Scope.ALL:
-        clause = " AND m.visibility = ? AND c.visibility = ? AND p.visibility = ?"
-        params.extend([scope.value] * 3)
+    fetch = max(limit, min(4096, limit * max(1, oversample)))
     rows = conn.execute(
-        "SELECT m.vec_rowid, m.chunk_id, m.doc_id, m.visibility, m.model_name, "
-        "c.heading_path, c.content, p.title, p.vault_path "
-        "FROM chunk_vec_map m "
-        "JOIN chunks c ON c.chunk_id = m.chunk_id "
-        "JOIN pages p ON p.doc_id = m.doc_id "
-        f"WHERE m.vec_rowid IN ({placeholders}){clause}",
-        params,
+        "WITH allowed AS ("
+        " SELECT m.vec_rowid, m.chunk_id, m.doc_id, m.visibility, m.model_name"
+        " FROM chunk_vec_map m"
+        " JOIN chunks c ON c.chunk_id = m.chunk_id AND c.doc_id = m.doc_id"
+        " JOIN pages p ON p.doc_id = c.doc_id"
+        " WHERE m.model_name = ? AND m.visibility = c.visibility AND c.visibility = p.visibility"
+        " AND (? = 'all' OR m.visibility = ?)"
+        "), nearest AS MATERIALIZED ("
+        " SELECT rowid AS vec_rowid, distance FROM vec_chunks"
+        " WHERE embedding MATCH ? AND k = ? AND rowid IN (SELECT vec_rowid FROM allowed)"
+        ") SELECT a.*, n.distance, c.heading_path, c.content, p.title, p.vault_path"
+        " FROM nearest n JOIN allowed a ON a.vec_rowid = n.vec_rowid"
+        " JOIN chunks c ON c.chunk_id = a.chunk_id JOIN pages p ON p.doc_id = a.doc_id"
+        " ORDER BY n.distance, a.chunk_id LIMIT ?",
+        (embedder.model_name, scope.value, scope.value, _to_sql_vector(probe[0]), fetch, limit),
     ).fetchall()
-
-    ordered = sorted(rows, key=lambda row: (distances[int(row["vec_rowid"])], row["chunk_id"]))
     return [
         {
             "chunk_id": row["chunk_id"],
@@ -625,9 +608,9 @@ def search_chunks_by_vector(
             "vault_path": row["vault_path"],
             "heading_path": row["heading_path"],
             "content": row["content"],
-            "distance": distances[int(row["vec_rowid"])],
-            "score": -distances[int(row["vec_rowid"])],
+            "distance": row["distance"],
+            "score": -row["distance"],
             "rank": rank,
         }
-        for rank, row in enumerate(ordered[:limit], start=1)
+        for rank, row in enumerate(rows, start=1)
     ]

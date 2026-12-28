@@ -363,6 +363,107 @@ def test_supersedes_id_reference_rules(tmp_path: Path, conn) -> None:
     }
 
 
+def test_late_supersedes_target_changes_scope(tmp_path: Path, conn) -> None:
+    vault = tmp_path / "vault"
+    _write_doc(vault, "public/raw/firefly/a.md", doc_id="ff_a", supersedes=["ff_z"])
+    _write_doc(vault, "public/raw/firefly/b.md", doc_id="ff_b", supersedes=["ff_z", "ff_missing"])
+    _write_doc(vault, "private/raw/c.md", doc_id="ff_c", supersedes=["ff_z"],
+               visibility=Visibility.PRIVATE, source_type=SourceType.MANUAL)
+    target = _write_doc(vault, "public/raw/firefly/z.md", doc_id="ff_z")
+    query = "SELECT doc_id, supersedes_id FROM pages WHERE doc_id != 'ff_z'"
+    index_vault(conn, vault)
+    assert dict(conn.execute(query)) == {"ff_a": "ff_z", "ff_b": None, "ff_c": None}
+    target.unlink()
+    _write_doc(vault, "private/raw/z.md", doc_id="ff_z", visibility=Visibility.PRIVATE,
+               source_type=SourceType.MANUAL)
+    assert index_vault(conn, vault)["skip"] == 3
+    assert dict(conn.execute(query)) == {"ff_a": None, "ff_b": None, "ff_c": "ff_z"}
+
+
+def test_prune_only_related_data(tmp_path: Path, conn) -> None:
+    from second_brain.index import db, fts
+
+    vault = tmp_path / "vault"
+    _write_doc(vault, "public/raw/firefly/a.md", doc_id="ff_a")
+    _write_doc(vault, "public/raw/firefly/b.md", doc_id="ff_b", supersedes=["ff_a"])
+    fts.sync_vault(conn, vault)
+    conn.execute(
+        "INSERT INTO chunk_vec_map(chunk_id, doc_id, visibility, model_name, updated_at) "
+        "SELECT chunk_id, doc_id, visibility, 'fake', 'now' FROM chunks ORDER BY doc_id"
+    )
+    conn.executemany("INSERT INTO vec_chunks(rowid, embedding) VALUES (?, ?)",
+                     [(i, _vec(512)) for i in range(1, 5)])
+    conn.executemany(
+        "INSERT INTO entities(entity_id, name, normalized_name, visibility, page_doc_id, "
+        "created_at, updated_at) VALUES (?1, ?1, ?1, 'public', ?2, 'now', 'now')",
+        [("shared", "ff_a"), ("only", None), ("anchor", "ff_a"), ("unrelated", None)],
+    )
+    conn.execute("INSERT INTO page_entities(doc_id, entity_id) VALUES "
+                 "('ff_a','only'), ('ff_a','shared'), ('ff_b','shared')")
+    conn.execute(
+        "INSERT INTO links(src_doc_id, dst_doc_id, raw_target, link_type, visibility, is_resolved) "
+        "VALUES ('ff_b','ff_a','ff_a','supersedes','public',1), "
+        "('ff_a','ff_b','ff_b','wikilink','public',1)"
+    )
+    db.prune_missing_pages(conn, {"ff_b"})
+    for table in ("pages", "chunks", "pages_fts", "chunks_fts", "chunk_vec_map", "page_entities"):
+        assert {r[0] for r in conn.execute(f"SELECT doc_id FROM {table}")} == {"ff_b"}
+    assert {r[0] for r in conn.execute("SELECT rowid FROM vec_chunks")} == {3, 4}
+    assert dict(conn.execute("SELECT entity_id, page_doc_id FROM entities")) == {
+        "shared": None, "unrelated": None,
+    }
+    assert [tuple(r) for r in conn.execute("SELECT raw_target, dst_doc_id, is_resolved FROM links")] == [
+        ("ff_a", None, 0)
+    ]
+    assert conn.execute("SELECT supersedes_id FROM pages").fetchone()[0] is None
+    assert not conn.execute("PRAGMA foreign_key_check").fetchall()
+
+
+def test_metadata_preserves_chunks_and_map(tmp_path: Path, conn) -> None:
+    vault = tmp_path / "vault"
+    rel = "public/raw/firefly/ff_demo.md"
+    path = _write_doc(vault, rel, doc_id="ff_demo")
+    index_vault(conn, vault)
+    conn.execute(
+        "INSERT INTO chunk_vec_map (chunk_id, doc_id, visibility, model_name, updated_at) "
+        "SELECT chunk_id, doc_id, visibility, 'fake', '2026-12-01' FROM chunks LIMIT 1"
+    )
+    conn.execute("INSERT INTO vec_chunks(rowid, embedding) VALUES (1, ?)", (_vec(512),))
+    for table in ("chunks", "chunk_vec_map"):
+        conn.execute(
+            f"CREATE TEMP TRIGGER protect_{table} BEFORE DELETE ON {table} "
+            "BEGIN SELECT RAISE(ABORT, 'unexpected delete'); END"
+        )
+    _write_doc(vault, rel, doc_id="ff_demo", title="新标题")
+    before = conn.total_changes
+    assert index_vault(conn, vault)["update"] == 1
+    assert conn.total_changes == before + 1
+    path.unlink()
+    _write_doc(vault, "private/raw/ff_demo.md", doc_id="ff_demo",
+               visibility=Visibility.PRIVATE, source_type=SourceType.MANUAL)
+    index_vault(conn, vault)
+    assert {r[0] for r in conn.execute("SELECT visibility FROM chunks")} == {"private"}
+    assert tuple(conn.execute("SELECT vec_rowid, visibility FROM chunk_vec_map").fetchone()) == (
+        1, "private",
+    )
+    assert conn.execute("SELECT rowid FROM vec_chunks").fetchone()[0] == 1
+
+
+def test_missing_or_invalid_vault_never_prunes(tmp_path: Path, conn) -> None:
+    vault = tmp_path / "vault"
+    path = _write_doc(vault, "public/raw/firefly/ff_demo.md", doc_id="ff_demo")
+    index_vault(conn, vault)
+    with pytest.raises(FileNotFoundError):
+        index_vault(conn, vault / "missing")
+    path.write_text("invalid", encoding="utf-8")
+    with pytest.raises(ValueError):
+        index_vault(conn, vault)
+    assert conn.execute("SELECT doc_id FROM pages").fetchone()[0] == "ff_demo"
+    path.unlink()
+    index_vault(conn, vault)
+    assert not conn.execute("SELECT 1 FROM pages").fetchall()
+
+
 def test_index_vault_counts_and_visibility(tmp_path: Path, conn) -> None:
     vault = tmp_path / "vault"
     _write_doc(vault, "public/raw/firefly/ff_public.md", doc_id="ff_public")

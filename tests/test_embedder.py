@@ -114,8 +114,78 @@ def test_fake_embedder_is_deterministic_and_finite() -> None:
     assert [len(v) for v in first] == [DEFAULT_DIMENSION, DEFAULT_DIMENSION]
     assert first[0] != first[1]
     assert all(math.isfinite(x) for v in first for x in v)
-    assert embedder.model_name == "BAAI/bge-small-zh-v1.5"
+    assert embedder.model_name == "fake/BAAI/bge-small-zh-v1.5"
     assert embedder.dimension == DEFAULT_DIMENSION
+
+
+@pytest.mark.parametrize("fake_first", [True, False])
+def test_same_name_switch_rejected_before_reuse_or_query(
+    tmp_path: Path, conn, monkeypatch, fake_first: bool
+) -> None:
+    vault = tmp_path / "vault"
+    _write_doc(vault, PUBLIC_REL, doc_id="ff_vec")
+    doc = _doc(vault, PUBLIC_REL)
+    real = create_embedder()
+    fake = FakeEmbedder(real.model_name)
+    monkeypatch.setattr(real, "embed_texts", lambda texts: [[0.1] * 512 for _ in texts])
+    first, other = (fake, real) if fake_first else (real, fake)
+    sync_document(conn, doc, first)
+    before = _map_rows(conn)
+    with pytest.raises(EmbeddingError, match="拒绝混用"):
+        sync_document(conn, doc, other)
+    with pytest.raises(EmbeddingError, match="拒绝混用"):
+        search_chunks_by_vector(conn, other, "查询")
+    assert _map_rows(conn) == before
+    assert sync_document_vectors(conn, "ff_vec", first)["skipped"] == 2
+
+
+def test_ambiguous_legacy_vectors_are_not_relabelled(tmp_path: Path, conn) -> None:
+    vault = tmp_path / "vault"
+    _write_doc(vault, PUBLIC_REL, doc_id="ff_vec")
+    sync_document(conn, _doc(vault, PUBLIC_REL), FakeEmbedder())
+    real = create_embedder()
+    with conn:
+        conn.execute("DELETE FROM meta WHERE key = 'embedding_kind'")
+        conn.execute("UPDATE meta SET value = ? WHERE key = 'embedding_model'", (real.model_name,))
+        conn.execute("UPDATE chunk_vec_map SET model_name = ?", (real.model_name,))
+    before = conn.total_changes
+    for model in (real, FakeEmbedder()):
+        with pytest.raises(EmbeddingError, match="身份不明确"):
+            sync_document_vectors(conn, "ff_vec", model)
+        with pytest.raises(EmbeddingError, match="身份不明确"):
+            search_chunks_by_vector(conn, model, "查询")
+    assert conn.total_changes == before
+
+
+def test_public_knn_excludes_closer_private_and_other_model(tmp_path: Path, conn) -> None:
+    class ControlledEmbedder(FakeEmbedder):
+        def embed_texts(self, texts):
+            return [[1.0 if "远处" in text else 0.0] * self.dimension for text in texts]
+
+    vault = tmp_path / "vault"
+    _write_doc(vault, PUBLIC_REL, doc_id="ff_vec", body="# 甲\n\n远处\n\n# 乙\n\n近处")
+    _write_doc(
+        vault, PRIVATE_REL, doc_id="plan_vec", visibility=Visibility.PRIVATE,
+        source_type=SourceType.PLAN, body="\n\n".join(f"# 标题{i}\n\n近处" for i in range(64)),
+    )
+    model = ControlledEmbedder()
+    for doc in load_vault_documents(vault):
+        sync_document(conn, doc, model)
+    assert len(_map_rows(conn)) == 66
+    conn.execute("UPDATE chunk_vec_map SET model_name = 'other' WHERE chunk_id = 'ff_vec#c0001'")
+    hits = search_chunks_by_vector(conn, model, "近处", limit=1, oversample=1)
+    assert [hit["chunk_id"] for hit in hits] == ["ff_vec#c0000"]
+
+
+def test_missing_root_does_not_prune(tmp_path: Path, conn) -> None:
+    vault = tmp_path / "vault"
+    _write_doc(vault, PUBLIC_REL, doc_id="ff_vec")
+    model = FakeEmbedder()
+    sync_document(conn, _doc(vault, PUBLIC_REL), model)
+    before = _map_rows(conn)
+    with pytest.raises(FileNotFoundError):
+        sync_vault(conn, tmp_path / "missing", model)
+    assert _map_rows(conn) == before
 
 
 def test_create_embedder_separates_real_and_fake() -> None:
@@ -217,7 +287,8 @@ def test_metadata_only_change_does_not_reembed(tmp_path: Path, conn) -> None:
 
     assert counts["update"] == 1
     assert counts["embedded"] == 0
-    assert counts["reused"] == 2
+    assert counts["skipped"] == 2
+    assert counts["reused"] == 0
     assert _map_rows(conn) == before
     assert conn.execute("SELECT count(*) FROM vec_chunks").fetchone()[0] == 2
     assert conn.execute("SELECT title FROM pages WHERE doc_id = 'ff_vec'").fetchone()[0] == "新标题"
