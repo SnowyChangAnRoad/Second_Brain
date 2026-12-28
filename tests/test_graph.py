@@ -454,3 +454,174 @@ def test_entity_reads_respect_scope(tmp_path: Path, conn) -> None:
     assert [row["name"] for row in graph.list_entities(conn, "plan_delta", scope=Scope.PRIVATE)] == [
         "私有实体"
     ]
+
+
+# ---------------------------------------------------------------------------
+# M3.3-A 唯一解析与定域读取
+# ---------------------------------------------------------------------------
+
+
+def test_ambiguous_title_is_never_guessed(tmp_path: Path, conn) -> None:
+    vault = tmp_path / "vault"
+    _write_doc(vault, PUBLIC_A, doc_id="ff_one", title="同名页", body="甲。")
+    _write_doc(vault, PUBLIC_B, doc_id="ff_two", title="同名页", body="乙。")
+    _write_doc(vault, PUBLIC_C, doc_id="ff_src", title="来源页", body="参见 [[同名页]]。")
+    _build(conn, vault)
+
+    rows = _links(conn, "ff_src")
+    assert [(row["dst_doc_id"], row["is_resolved"]) for row in rows] == [(None, 0)]
+    # 未解析原目标必须保留供检查，不能挑最小 ID。
+    assert rows[0]["raw_target"] == "同名页"
+
+
+def test_exact_doc_id_wins_over_ambiguous_title(tmp_path: Path, conn) -> None:
+    vault = tmp_path / "vault"
+    _write_doc(vault, PUBLIC_A, doc_id="ff_one", title="同名页", body="甲。")
+    _write_doc(vault, PUBLIC_B, doc_id="ff_two", title="同名页", body="乙。")
+    _write_doc(vault, PUBLIC_C, doc_id="ff_src", title="来源页", body="见 [[ff_two]]。")
+    _build(conn, vault)
+
+    assert [(row["dst_doc_id"], row["is_resolved"]) for row in _links(conn, "ff_src")] == [
+        ("ff_two", 1)
+    ]
+
+
+def test_alias_collision_is_ambiguous(tmp_path: Path, conn) -> None:
+    vault = tmp_path / "vault"
+    _write_doc(vault, PUBLIC_A, doc_id="ff_one", title="甲页", aliases=["共享别名"], body="甲。")
+    _write_doc(vault, PUBLIC_B, doc_id="ff_two", title="乙页", aliases=["共享别名"], body="乙。")
+    _write_doc(vault, PUBLIC_C, doc_id="ff_src", title="来源页", body="见 [[共享别名]]。")
+    _build(conn, vault)
+
+    assert [(row["dst_doc_id"], row["is_resolved"]) for row in _links(conn, "ff_src")] == [
+        (None, 0)
+    ]
+
+
+def test_same_page_repeated_hits_stay_unique(tmp_path: Path, conn) -> None:
+    vault = tmp_path / "vault"
+    _write_doc(
+        vault,
+        PUBLIC_B,
+        doc_id="ff_beta",
+        title="唯一页",
+        aliases=["唯一页", "另一个称呼"],
+        body="目标页。",
+    )
+    _write_doc(
+        vault,
+        PUBLIC_A,
+        doc_id="ff_alpha",
+        title="来源页",
+        body="见 [[唯一页]] 与 [[另一个称呼]] 与 [[ff_beta]]。",
+    )
+    _build(conn, vault)
+
+    rows = _links(conn, "ff_alpha")
+    assert [(row["dst_doc_id"], row["is_resolved"]) for row in rows] == [
+        ("ff_beta", 1),
+        ("ff_beta", 1),
+        ("ff_beta", 1),
+    ]
+
+
+def test_same_title_in_other_scope_does_not_compete(tmp_path: Path, conn) -> None:
+    vault = tmp_path / "vault"
+    _write_doc(vault, PUBLIC_B, doc_id="ff_beta", title="星桥", body="公开目标。")
+    _write_doc(
+        vault,
+        PRIVATE_REL,
+        doc_id="plan_delta",
+        title="星桥",
+        body="私有目标。",
+        visibility=Visibility.PRIVATE,
+        source_type=SourceType.PLAN,
+    )
+    _write_doc(vault, PUBLIC_A, doc_id="ff_alpha", title="来源页", body="见 [[星桥]]。")
+    _build(conn, vault)
+
+    assert [(row["dst_doc_id"], row["is_resolved"]) for row in _links(conn, "ff_alpha")] == [
+        ("ff_beta", 1)
+    ]
+
+
+def test_late_target_then_unique_then_ambiguous_then_restored(tmp_path: Path, conn) -> None:
+    vault = tmp_path / "vault"
+    _write_doc(vault, PUBLIC_A, doc_id="ff_alpha", title="来源页", body="见 [[共用名]]。")
+    _build(conn, vault)
+    assert [(row["dst_doc_id"], row["is_resolved"]) for row in _links(conn, "ff_alpha")] == [
+        (None, 0)
+    ]
+
+    _write_doc(vault, PUBLIC_B, doc_id="ff_beta", title="共用名", body="迟到目标。")
+    _build(conn, vault)
+    assert [(row["dst_doc_id"], row["is_resolved"]) for row in _links(conn, "ff_alpha")] == [
+        ("ff_beta", 1)
+    ]
+
+    clash = _write_doc(vault, PUBLIC_C, doc_id="ff_gamma", title="共用名", body="另一个同名页。")
+    _build(conn, vault)
+    assert [(row["dst_doc_id"], row["is_resolved"]) for row in _links(conn, "ff_alpha")] == [
+        (None, 0)
+    ]
+
+    clash.unlink()
+    _build(conn, vault)
+    assert [(row["dst_doc_id"], row["is_resolved"]) for row in _links(conn, "ff_alpha")] == [
+        ("ff_beta", 1)
+    ]
+
+
+def test_target_index_from_db_is_scope_limited(tmp_path: Path, conn) -> None:
+    vault = tmp_path / "vault"
+    _write_doc(vault, PUBLIC_B, doc_id="ff_beta", title="公开页", body="公开。")
+    _write_doc(
+        vault,
+        PRIVATE_REL,
+        doc_id="plan_delta",
+        title="私有页",
+        body="私有。",
+        visibility=Visibility.PRIVATE,
+        source_type=SourceType.PLAN,
+    )
+    _build(conn, vault)
+
+    public_index = graph.build_target_index_from_db(conn, visibility="public")
+    assert public_index.resolve("公开页", "public") == "ff_beta"
+    assert public_index.resolve("ff_beta", "public") == "ff_beta"
+    # 定域索引里根本没有私有页面，既不解析标题也不解析 ID。
+    assert public_index.resolve("私有页", "public") is None
+    assert public_index.resolve("plan_delta", "public") is None
+
+    private_index = graph.build_target_index_from_db(conn, visibility=Visibility.PRIVATE)
+    assert private_index.resolve("私有页", "private") == "plan_delta"
+    assert private_index.resolve("公开页", "private") is None
+
+    with pytest.raises(ValueError):
+        graph.build_target_index_from_db(conn, visibility="all")
+
+
+def test_scoped_sync_document_uses_injected_index(tmp_path: Path, conn) -> None:
+    vault = tmp_path / "vault"
+    _write_doc(vault, PUBLIC_B, doc_id="ff_beta", title="公开页", body="公开。")
+    private_path = _write_doc(
+        vault,
+        PRIVATE_REL,
+        doc_id="plan_delta",
+        title="公开页",
+        body="私有。",
+        visibility=Visibility.PRIVATE,
+        source_type=SourceType.PLAN,
+    )
+    source = _write_doc(vault, PUBLIC_A, doc_id="ff_alpha", title="来源页", body="见 [[公开页]]。")
+    fts.sync_vault(conn, vault)
+
+    docs = {doc.vault_path: doc for doc in graph.db.load_vault_documents(vault)}
+    public_index = graph.build_target_index_from_db(conn, visibility="public")
+    graph.sync_document(conn, docs["public/raw/firefly/ff_alpha.md"], targets=public_index)
+
+    assert [(row["dst_doc_id"], row["is_resolved"]) for row in _links(conn, "ff_alpha")] == [
+        ("ff_beta", 1)
+    ]
+    assert private_path.exists() and source.exists()
+

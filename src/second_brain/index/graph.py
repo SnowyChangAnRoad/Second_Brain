@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from second_brain.index import db
-from second_brain.models import EntityType, Scope, VaultDocument
+from second_brain.models import EntityType, Scope, VaultDocument, Visibility
 
 DEFAULT_ENTITY_TYPE = EntityType.CONCEPT
 MIN_DEPTH = 1
@@ -98,7 +98,11 @@ def extract_tags(doc: VaultDocument) -> list[str]:
 
 
 class TargetIndex:
-    """同 `visibility` 内的目标解析索引：`doc_id` 优先，其次标题与别名。"""
+    """同 `visibility` 内的目标解析索引：`doc_id` 优先，其次标题与别名。
+
+    标题与别名必须唯一命中才解析；多个不同 `doc_id` 竞争同一名称时返回 None，
+    保留未解析原目标供 lint 检查，绝不按最小 ID 猜测。
+    """
 
     def __init__(self, entries: Iterable[tuple[str, str, Sequence[str], str]]) -> None:
         self._by_doc_id: dict[tuple[str, str], str] = {}
@@ -111,7 +115,7 @@ class TargetIndex:
                     self._by_name.setdefault((visibility, key), set()).add(doc_id)
 
     def resolve(self, raw_target: str, visibility: str) -> str | None:
-        """返回同 visibility 的目标 `doc_id`；解析失败返回 None（保留死链）。"""
+        """返回同 visibility 的唯一目标 `doc_id`；零个或多个候选都返回 None。"""
         key = normalize_entity_name(raw_target)
         if not key:
             return None
@@ -119,7 +123,17 @@ class TargetIndex:
         if exact is not None:
             return exact
         candidates = self._by_name.get((visibility, key))
-        return min(candidates) if candidates else None
+        if not candidates or len(candidates) != 1:
+            return None
+        return next(iter(candidates))
+
+    def is_ambiguous(self, raw_target: str, visibility: str) -> bool:
+        """目标只命中标题/别名且存在多个不同 `doc_id` 时视为歧义。"""
+        key = normalize_entity_name(raw_target)
+        if not key or self._by_doc_id.get((visibility, key)) is not None:
+            return False
+        candidates = self._by_name.get((visibility, key))
+        return bool(candidates) and len(candidates) > 1
 
 
 def build_target_index_from_documents(docs: Iterable[VaultDocument]) -> TargetIndex:
@@ -135,11 +149,29 @@ def build_target_index_from_documents(docs: Iterable[VaultDocument]) -> TargetIn
     )
 
 
-def build_target_index_from_db(conn: sqlite3.Connection) -> TargetIndex:
-    """用已入库 `pages` 建立解析索引，供单文档同步时使用。"""
-    rows = conn.execute(
-        "SELECT doc_id, title, visibility, frontmatter_json FROM pages"
-    ).fetchall()
+def build_target_index_from_db(
+    conn: sqlite3.Connection,
+    *,
+    visibility: Visibility | str | None = None,
+) -> TargetIndex:
+    """用已入库 `pages` 建立解析索引，供单文档同步时使用。
+
+    显式传入 `visibility` 时 SQL 直接 `WHERE` 限定该范围，绝不先全库读取再过滤。
+    """
+    if visibility is None:
+        rows = conn.execute(
+            "SELECT doc_id, title, visibility, frontmatter_json FROM pages"
+        ).fetchall()
+    else:
+        try:
+            scope = Visibility(str(visibility)).value
+        except ValueError:
+            raise ValueError("visibility 只接受 public 或 private") from None
+        rows = conn.execute(
+            "SELECT doc_id, title, visibility, frontmatter_json FROM pages "
+            "WHERE visibility = ? ORDER BY doc_id",
+            (scope,),
+        ).fetchall()
     return TargetIndex(
         (row["doc_id"], row["title"], _stored_aliases(row["frontmatter_json"]), row["visibility"])
         for row in rows
