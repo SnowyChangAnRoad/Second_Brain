@@ -28,6 +28,8 @@ _NEGATION_SIGNALS = ("不再", "取消", "移除", "不支持", "替代", "并�
 
 _ISO_DATE_RE = re.compile(r"(?<!\d)(\d{4}-\d{2}-\d{2})(?!\d)")
 _CN_DATE_RE = re.compile(r"(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日")
+# 笔记里常见的点分/斜杠日期（如 `### 2026.8.21`、`2026/8/21`），年份限 19/20 开头避免误伤版本号。
+_DOT_DATE_RE = re.compile(r"(?<!\d)((?:19|20)\d{2})[./](\d{1,2})[./](\d{1,2})(?!\d)")
 _WHITESPACE_RE = re.compile(r"\s+")
 
 
@@ -67,6 +69,13 @@ def _date_in_quote(iso_date: str, quote: str) -> bool:
             return True
     year, month, day = iso_date.split("-")
     for match in _CN_DATE_RE.finditer(quote):
+        if (match.group(1), int(match.group(2)), int(match.group(3))) == (
+            year,
+            int(month),
+            int(day),
+        ):
+            return True
+    for match in _DOT_DATE_RE.finditer(quote):
         if (match.group(1), int(match.group(2)), int(match.group(3))) == (
             year,
             int(month),

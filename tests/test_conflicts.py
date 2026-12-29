@@ -139,6 +139,27 @@ def test_valid_to_is_checked_too() -> None:
     assert result.reason == "date_not_in_quote"
 
 
+def test_dotted_date_in_heading_is_accepted() -> None:
+    body = "## 2026.8.21\n\n星桥生产环境的默认端口由8080改为9000。\n"
+    quote = "## 2026.8.21\n\n星桥生产环境的默认端口由8080改为9000。"
+    result = verify_evidence(body, _item(evidence_quote=quote, valid_from="2026-08-21"))
+    assert result == EvidenceResult(anchor="L1-L3", reason=None)
+
+
+def test_slash_date_is_accepted() -> None:
+    body = "记录。\n2026/8/21 默认端口由8080改为9000。"
+    quote = "2026/8/21 默认端口由8080改为9000。"
+    result = verify_evidence(body, _item(evidence_quote=quote, valid_from="2026-08-21"))
+    assert result == EvidenceResult(anchor="L2-L2", reason=None)
+
+
+def test_dotted_date_must_match_exactly() -> None:
+    body = "## 2026.8.21\n\n默认端口为9000。\n"
+    quote = "## 2026.8.21\n\n默认端口为9000。"
+    result = verify_evidence(body, _item(evidence_quote=quote, valid_from="2026-08-22"))
+    assert result.reason == "date_not_in_quote"
+
+
 # ---------------------------------------------------------------------------
 # 身份
 # ---------------------------------------------------------------------------
