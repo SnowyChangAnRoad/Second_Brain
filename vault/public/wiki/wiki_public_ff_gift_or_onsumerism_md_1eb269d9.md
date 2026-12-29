@@ -1,0 +1,372 @@
+---
+id: wiki_public_ff_gift_or_onsumerism_md_1eb269d9
+title: 仪式感，还是消费主义？（编译）
+source_type: wiki
+source_path: gift_or_onsumerism.md
+source_hash: sha256:2144faa9f1e4b69d964dbd7acdb373081274e4e1bfaf2f5bdbc68dd26991a2c5
+visibility: public
+updated_at: '2026-11-06'
+tags:
+- 思考
+- 爱情
+- 仪式感
+- 消费主义
+status: active
+supersedes: []
+layer: wiki
+summary: 文章讨论恋爱中的仪式感与消费主义，认为送礼是否属于消费主义陷阱取决于动机，而非节日或礼物本身；反对以反消费主义为名拒绝一切节日和礼物，同时主张区分生造节日与传统节日，并强调仪式感应是双向的。文末说明文章由笔者提供思路、DeepSeek代工后手动微调。
+entities:
+- DeepSeek
+extra:
+  m3:
+    version: 1
+    raw_doc_id: ff_gift_or_onsumerism_md_1eb269d9
+    fingerprint: sha256:98d1a3e831cc972a762c486cf05ed0bc6919ee5c67a711dd5c805e66d33f26e8
+    facts:
+    - identity:
+      - ff_gift_or_onsumerism_md_1eb269d9
+      - 恋爱仪式感
+      - 恋爱中的送礼
+      - 性质决定因素
+      - 动机
+      - 恋爱中的送礼，其性质往往由动机决定。
+      - null
+      - null
+      - 恋爱中的送礼，动机往往决定了它的性质。
+      fact:
+        fact_id: fact_f1096367b706204dd1b96fd8e95ba79d192e174588b0ff6f700f38a2725c8aad
+        topic: 恋爱仪式感
+        subject: 恋爱中的送礼
+        predicate: 性质决定因素
+        object: 动机
+        statement: 恋爱中的送礼，其性质往往由动机决定。
+        visibility: public
+        source_doc_id: ff_gift_or_onsumerism_md_1eb269d9
+        evidence_quote: 恋爱中的送礼，动机往往决定了它的性质。
+        evidence_anchor: L12-L12
+        valid_from: null
+        valid_to: null
+        status: current
+        supersedes_id: null
+        confidence: 0.95
+        extracted_by: deepseek-flash
+        created_at: '2026-12-29T08:35:52+00:00'
+        updated_at: '2026-12-29T08:35:52+00:00'
+    - identity:
+      - ff_gift_or_onsumerism_md_1eb269d9
+      - 恋爱仪式感
+      - 因节日到了而送礼
+      - 性质
+      - 消费主义陷阱
+      - 如果送礼仅仅是因为七夕或520到了，并因怕显得寒酸、抠门或怕被伴侣抱怨而被迫掏钱，那就是被消费主义绑架。
+      - null
+      - null
+      - 如果送对象礼物，仅仅是因为“七夕到了”“520到了”，如果不送，就会显得自己寒酸、抠门、不上道，或者怕被伴侣抱怨，从而在商家的狂轰滥炸和社交媒体的攀比中被迫掏钱，那这就是被消费主义绑架了。
+      fact:
+        fact_id: fact_ce1f62d69337878b998228ec3c5dc53c4a45e200d5d7c6736a939b9aa38f28ea
+        topic: 恋爱仪式感
+        subject: 因节日到了而送礼
+        predicate: 性质
+        object: 消费主义陷阱
+        statement: 如果送礼仅仅是因为七夕或520到了，并因怕显得寒酸、抠门或怕被伴侣抱怨而被迫掏钱，那就是被消费主义绑架。
+        visibility: public
+        source_doc_id: ff_gift_or_onsumerism_md_1eb269d9
+        evidence_quote: 如果送对象礼物，仅仅是因为“七夕到了”“520到了”，如果不送，就会显得自己寒酸、抠门、不上道，或者怕被伴侣抱怨，从而在商家的狂轰滥炸和社交媒体的攀比中被迫掏钱，那这就是被消费主义绑架了。
+        evidence_anchor: L14-L14
+        valid_from: null
+        valid_to: null
+        status: current
+        supersedes_id: null
+        confidence: 0.95
+        extracted_by: deepseek-flash
+        created_at: '2026-12-29T08:35:52+00:00'
+        updated_at: '2026-12-29T08:35:52+00:00'
+    - identity:
+      - ff_gift_or_onsumerism_md_1eb269d9
+      - 恋爱仪式感
+      - 因爱意而送礼
+      - 性质
+      - 非消费主义陷阱
+      - 因为爱意而送礼、借节日机会郑重送出，并不是消费主义陷阱。
+      - null
+      - null
+      - 送礼物，是因为爱意在涌动，而不是因为日历在催促。
+      fact:
+        fact_id: fact_34d3d835f520801b980522658a8fc3890c77fe7ead1530a5a811ba2b1d560a8f
+        topic: 恋爱仪式感
+        subject: 因爱意而送礼
+        predicate: 性质
+        object: 非消费主义陷阱
+        statement: 因为爱意而送礼、借节日机会郑重送出，并不是消费主义陷阱。
+        visibility: public
+        source_doc_id: ff_gift_or_onsumerism_md_1eb269d9
+        evidence_quote: 送礼物，是因为爱意在涌动，而不是因为日历在催促。
+        evidence_anchor: L16-L16
+        valid_from: null
+        valid_to: null
+        status: current
+        supersedes_id: null
+        confidence: 0.9
+        extracted_by: deepseek-flash
+        created_at: '2026-12-29T08:35:52+00:00'
+        updated_at: '2026-12-29T08:35:52+00:00'
+    - identity:
+      - ff_gift_or_onsumerism_md_1eb269d9
+      - 恋爱仪式感
+      - 恋爱
+      - 必要性
+      - 需要仪式感
+      - 恋爱需要仪式感，仪式感是爱情长青必不可少的一部分。
+      - null
+      - null
+      - 恋爱是需要仪式感的，仪式感是爱情长青必不可少的一部分。
+      fact:
+        fact_id: fact_a47c539556f514bc95150a6d9c5dc135f1ba487c46b4f884dba54ab761cc33fb
+        topic: 恋爱仪式感
+        subject: 恋爱
+        predicate: 必要性
+        object: 需要仪式感
+        statement: 恋爱需要仪式感，仪式感是爱情长青必不可少的一部分。
+        visibility: public
+        source_doc_id: ff_gift_or_onsumerism_md_1eb269d9
+        evidence_quote: 恋爱是需要仪式感的，仪式感是爱情长青必不可少的一部分。
+        evidence_anchor: L18-L18
+        valid_from: null
+        valid_to: null
+        status: current
+        supersedes_id: null
+        confidence: 0.95
+        extracted_by: deepseek-flash
+        created_at: '2026-12-29T08:35:52+00:00'
+        updated_at: '2026-12-29T08:35:52+00:00'
+    - identity:
+      - ff_gift_or_onsumerism_md_1eb269d9
+      - 恋爱仪式感
+      - '520'
+      - 性质
+      - 生造的购物节
+      - 520是商家为促销捏造出来的生造购物节，可以反感，也可以不过。
+      - null
+      - null
+      - 像“520”这种生造出来的购物节，本质上就是商家为了促销捏造出来的噱头，你可以反感，可以不过
+      fact:
+        fact_id: fact_d4c47d24434bebdb3fd1c477ff70a3ffcdd29798bc9134b744fca475251b5c5d
+        topic: 恋爱仪式感
+        subject: '520'
+        predicate: 性质
+        object: 生造的购物节
+        statement: 520是商家为促销捏造出来的生造购物节，可以反感，也可以不过。
+        visibility: public
+        source_doc_id: ff_gift_or_onsumerism_md_1eb269d9
+        evidence_quote: 像“520”这种生造出来的购物节，本质上就是商家为了促销捏造出来的噱头，你可以反感，可以不过
+        evidence_anchor: L20-L20
+        valid_from: null
+        valid_to: null
+        status: current
+        supersedes_id: null
+        confidence: 0.95
+        extracted_by: deepseek-flash
+        created_at: '2026-12-29T08:35:52+00:00'
+        updated_at: '2026-12-29T08:35:52+00:00'
+    - identity:
+      - ff_gift_or_onsumerism_md_1eb269d9
+      - 恋爱仪式感
+      - 七夕
+      - 性质
+      - 传统节日
+      - 七夕是传统节日，与生造的购物节不同。
+      - null
+      - null
+      - 但七夕是传统节日，生日更是属于个人生命里极其重要的时刻。
+      fact:
+        fact_id: fact_d89b4cd0e1964a65f269d6ca233661e73b4ecd18856c9d61e0dd97dd415d80c6
+        topic: 恋爱仪式感
+        subject: 七夕
+        predicate: 性质
+        object: 传统节日
+        statement: 七夕是传统节日，与生造的购物节不同。
+        visibility: public
+        source_doc_id: ff_gift_or_onsumerism_md_1eb269d9
+        evidence_quote: 但七夕是传统节日，生日更是属于个人生命里极其重要的时刻。
+        evidence_anchor: L20-L20
+        valid_from: null
+        valid_to: null
+        status: current
+        supersedes_id: null
+        confidence: 0.9
+        extracted_by: deepseek-flash
+        created_at: '2026-12-29T08:35:52+00:00'
+        updated_at: '2026-12-29T08:35:52+00:00'
+    - identity:
+      - ff_gift_or_onsumerism_md_1eb269d9
+      - 恋爱仪式感
+      - 仪式感
+      - 性质
+      - 漫长岁月上的标记点
+      - 仪式感不是无底洞的消费，而是漫长岁月上的标记点。
+      - null
+      - null
+      - 仪式感不是无底洞的消费，而是漫长岁月上的标记点。
+      fact:
+        fact_id: fact_9c6d05eaf84d3df351f69b02631f8fd2547dc96f76b845e88694ce1d73351a16
+        topic: 恋爱仪式感
+        subject: 仪式感
+        predicate: 性质
+        object: 漫长岁月上的标记点
+        statement: 仪式感不是无底洞的消费，而是漫长岁月上的标记点。
+        visibility: public
+        source_doc_id: ff_gift_or_onsumerism_md_1eb269d9
+        evidence_quote: 仪式感不是无底洞的消费，而是漫长岁月上的标记点。
+        evidence_anchor: L22-L22
+        valid_from: null
+        valid_to: null
+        status: current
+        supersedes_id: null
+        confidence: 0.95
+        extracted_by: deepseek-flash
+        created_at: '2026-12-29T08:35:52+00:00'
+        updated_at: '2026-12-29T08:35:52+00:00'
+    - identity:
+      - ff_gift_or_onsumerism_md_1eb269d9
+      - 恋爱仪式感
+      - 以节日是消费主义陷阱为由拒绝送礼过节
+      - 性质
+      - 自私和懒惰
+      - 一方以节日是消费主义陷阱为由拒绝送礼过节、无视伴侣合理情感需求，这不是反消费主义，而是自私和懒惰。
+      - null
+      - null
+      - 如果像那位帖主遇到的情况那样，一方以“节日是消费主义陷阱”为由拒绝送礼物、拒绝过节，对伴侣合理的情感需求视而不见，这就不是反消费主义了，而是自私和懒惰。
+      fact:
+        fact_id: fact_de979dc595b1ed6f8a91b4d41ff8dd3cb617a62d86d71ab9821a19bb9447c873
+        topic: 恋爱仪式感
+        subject: 以节日是消费主义陷阱为由拒绝送礼过节
+        predicate: 性质
+        object: 自私和懒惰
+        statement: 一方以节日是消费主义陷阱为由拒绝送礼过节、无视伴侣合理情感需求，这不是反消费主义，而是自私和懒惰。
+        visibility: public
+        source_doc_id: ff_gift_or_onsumerism_md_1eb269d9
+        evidence_quote: 如果像那位帖主遇到的情况那样，一方以“节日是消费主义陷阱”为由拒绝送礼物、拒绝过节，对伴侣合理的情感需求视而不见，这就不是反消费主义了，而是自私和懒惰。
+        evidence_anchor: L28-L28
+        valid_from: null
+        valid_to: null
+        status: current
+        supersedes_id: null
+        confidence: 0.95
+        extracted_by: deepseek-flash
+        created_at: '2026-12-29T08:35:52+00:00'
+        updated_at: '2026-12-29T08:35:52+00:00'
+    - identity:
+      - ff_gift_or_onsumerism_md_1eb269d9
+      - 恋爱仪式感
+      - 仪式感
+      - 健康状态
+      - 双向奔赴
+      - 仪式感不是单方面索取，双向奔赴的仪式感才是最健康的恋爱状态。
+      - null
+      - null
+      - 双向奔赴的仪式感，才是最健康的恋爱状态。
+      fact:
+        fact_id: fact_529a70b4bb60326aa9e8e7d32b2a9e11141e10bb5578bc88d7a73b65b18de05a
+        topic: 恋爱仪式感
+        subject: 仪式感
+        predicate: 健康状态
+        object: 双向奔赴
+        statement: 仪式感不是单方面索取，双向奔赴的仪式感才是最健康的恋爱状态。
+        visibility: public
+        source_doc_id: ff_gift_or_onsumerism_md_1eb269d9
+        evidence_quote: 双向奔赴的仪式感，才是最健康的恋爱状态。
+        evidence_anchor: L30-L30
+        valid_from: null
+        valid_to: null
+        status: current
+        supersedes_id: null
+        confidence: 0.95
+        extracted_by: deepseek-flash
+        created_at: '2026-12-29T08:35:52+00:00'
+        updated_at: '2026-12-29T08:35:52+00:00'
+    - identity:
+      - ff_gift_or_onsumerism_md_1eb269d9
+      - 恋爱仪式感
+      - 送礼
+      - 问题所在
+      - 动机
+      - 送礼本身不是问题，送礼的动机才是问题。
+      - null
+      - null
+      - 送礼不是问题，送礼的动机才是问题。
+      fact:
+        fact_id: fact_71f600c59db385af1101bb1db9bc6f467fb8e2a96011b06050455a4084593245
+        topic: 恋爱仪式感
+        subject: 送礼
+        predicate: 问题所在
+        object: 动机
+        statement: 送礼本身不是问题，送礼的动机才是问题。
+        visibility: public
+        source_doc_id: ff_gift_or_onsumerism_md_1eb269d9
+        evidence_quote: 送礼不是问题，送礼的动机才是问题。
+        evidence_anchor: L36-L36
+        valid_from: null
+        valid_to: null
+        status: current
+        supersedes_id: null
+        confidence: 0.95
+        extracted_by: deepseek-flash
+        created_at: '2026-12-29T08:35:52+00:00'
+        updated_at: '2026-12-29T08:35:52+00:00'
+    - identity:
+      - ff_gift_or_onsumerism_md_1eb269d9
+      - 恋爱仪式感
+      - 本文
+      - 写作方式
+      - DeepSeek代工后手动微调
+      - 本文由笔者写了200字思路，交给DeepSeek代工，最后手动微调得到。
+      - null
+      - null
+      - 附：本文由笔者写了200字思路，丢给DeepSeek代工，最后手动微调得到。
+      fact:
+        fact_id: fact_417ec8534992c7741dd66e2da5c3de215120c3f53749d3d1998cd5da0c82ea54
+        topic: 恋爱仪式感
+        subject: 本文
+        predicate: 写作方式
+        object: DeepSeek代工后手动微调
+        statement: 本文由笔者写了200字思路，交给DeepSeek代工，最后手动微调得到。
+        visibility: public
+        source_doc_id: ff_gift_or_onsumerism_md_1eb269d9
+        evidence_quote: 附：本文由笔者写了200字思路，丢给DeepSeek代工，最后手动微调得到。
+        evidence_anchor: L42-L42
+        valid_from: null
+        valid_to: null
+        status: current
+        supersedes_id: null
+        confidence: 0.95
+        extracted_by: deepseek-flash
+        created_at: '2026-12-29T08:35:52+00:00'
+        updated_at: '2026-12-29T08:35:52+00:00'
+    reviews: []
+---
+
+## 摘要
+
+文章讨论恋爱中的仪式感与消费主义，认为送礼是否属于消费主义陷阱取决于动机，而非节日或礼物本身；反对以反消费主义为名拒绝一切节日和礼物，同时主张区分生造节日与传统节日，并强调仪式感应是双向的。文末说明文章由笔者提供思路、DeepSeek代工后手动微调。
+
+## 主张
+
+- 恋爱中的送礼，其性质往往由动机决定。（`fact_f1096367b706204dd1b96fd8e95ba79d192e174588b0ff6f700f38a2725c8aad`，`L12-L12`，现行）
+- 如果送礼仅仅是因为七夕或520到了，并因怕显得寒酸、抠门或怕被伴侣抱怨而被迫掏钱，那就是被消费主义绑架。（`fact_ce1f62d69337878b998228ec3c5dc53c4a45e200d5d7c6736a939b9aa38f28ea`，`L14-L14`，现行）
+- 因为爱意而送礼、借节日机会郑重送出，并不是消费主义陷阱。（`fact_34d3d835f520801b980522658a8fc3890c77fe7ead1530a5a811ba2b1d560a8f`，`L16-L16`，现行）
+- 恋爱需要仪式感，仪式感是爱情长青必不可少的一部分。（`fact_a47c539556f514bc95150a6d9c5dc135f1ba487c46b4f884dba54ab761cc33fb`，`L18-L18`，现行）
+- 520是商家为促销捏造出来的生造购物节，可以反感，也可以不过。（`fact_d4c47d24434bebdb3fd1c477ff70a3ffcdd29798bc9134b744fca475251b5c5d`，`L20-L20`，现行）
+- 七夕是传统节日，与生造的购物节不同。（`fact_d89b4cd0e1964a65f269d6ca233661e73b4ecd18856c9d61e0dd97dd415d80c6`，`L20-L20`，现行）
+- 仪式感不是无底洞的消费，而是漫长岁月上的标记点。（`fact_9c6d05eaf84d3df351f69b02631f8fd2547dc96f76b845e88694ce1d73351a16`，`L22-L22`，现行）
+- 一方以节日是消费主义陷阱为由拒绝送礼过节、无视伴侣合理情感需求，这不是反消费主义，而是自私和懒惰。（`fact_de979dc595b1ed6f8a91b4d41ff8dd3cb617a62d86d71ab9821a19bb9447c873`，`L28-L28`，现行）
+- 仪式感不是单方面索取，双向奔赴的仪式感才是最健康的恋爱状态。（`fact_529a70b4bb60326aa9e8e7d32b2a9e11141e10bb5578bc88d7a73b65b18de05a`，`L30-L30`，现行）
+- 送礼本身不是问题，送礼的动机才是问题。（`fact_71f600c59db385af1101bb1db9bc6f467fb8e2a96011b06050455a4084593245`，`L36-L36`，现行）
+- 本文由笔者写了200字思路，交给DeepSeek代工，最后手动微调得到。（`fact_417ec8534992c7741dd66e2da5c3de215120c3f53749d3d1998cd5da0c82ea54`，`L42-L42`，现行）
+
+## 相关
+
+（暂无已核实的双链）
+
+## 来源
+
+- 原始文档：`ff_gift_or_onsumerism_md_1eb269d9`（`public/raw/firefly/ff_gift_or_onsumerism_md_1eb269d9.md`）

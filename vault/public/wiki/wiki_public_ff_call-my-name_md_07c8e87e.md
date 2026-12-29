@@ -1,0 +1,310 @@
+---
+id: wiki_public_ff_call-my-name_md_07c8e87e
+title: 我的名字（编译）
+source_type: wiki
+source_path: call-my-name.md
+source_hash: sha256:2a7d3b5e5465e4a24380d82cf7d2097a4905dd2f0ec2f965098575e642ba8d7c
+visibility: public
+updated_at: '2026-12-03'
+tags:
+- 名字
+- 社交
+status: active
+supersedes: []
+layer: wiki
+summary: 作者自述从小不喜欢自己的名字，认为它难写、无语义且常被读错或写错，因此面对陌生人时不知如何介绍称呼；上大学一年多后，作者与打球的朋友之间也几乎没有称呼，并希望找到一个自己喜欢、别人也愿意用来称呼自己的名字。
+entities:
+- QQ
+extra:
+  m3:
+    version: 1
+    raw_doc_id: ff_call-my-name_md_07c8e87e
+    fingerprint: sha256:99ae4eb9c53c6ada0e8b49568f8a7a7441ec4943f81f6f354a52abcb254342cb
+    facts:
+    - identity:
+      - ff_call-my-name_md_07c8e87e
+      - 名字
+      - 作者
+      - 对名字的喜好
+      - 不喜欢
+      - 作者自小学记事以来一直不那么喜欢自己的名字。
+      - null
+      - null
+      - 自从小学记事以来，就一直不那么喜欢自己的名字。
+      fact:
+        fact_id: fact_7f0e53c235445a45c72c05cd41ee3412ddff17ce92d28d526847916ae3bd4543
+        topic: 名字
+        subject: 作者
+        predicate: 对名字的喜好
+        object: 不喜欢
+        statement: 作者自小学记事以来一直不那么喜欢自己的名字。
+        visibility: public
+        source_doc_id: ff_call-my-name_md_07c8e87e
+        evidence_quote: 自从小学记事以来，就一直不那么喜欢自己的名字。
+        evidence_anchor: L4-L4
+        valid_from: null
+        valid_to: null
+        status: current
+        supersedes_id: null
+        confidence: 0.98
+        extracted_by: deepseek-flash
+        created_at: '2026-12-29T08:26:00+00:00'
+        updated_at: '2026-12-29T08:26:00+00:00'
+    - identity:
+      - ff_call-my-name_md_07c8e87e
+      - 名字
+      - 作者的名字
+      - 特点
+      - 难写且无语义
+      - 作者认为自己的名字难写且没有任何语义。
+      - null
+      - null
+      - 难写、没有任何语义。
+      fact:
+        fact_id: fact_5df3bc8e7a8aef0ac5476852864e9ed6c66cb6b9b8e2c4beaf4ef5752d1cea91
+        topic: 名字
+        subject: 作者的名字
+        predicate: 特点
+        object: 难写且无语义
+        statement: 作者认为自己的名字难写且没有任何语义。
+        visibility: public
+        source_doc_id: ff_call-my-name_md_07c8e87e
+        evidence_quote: 难写、没有任何语义。
+        evidence_anchor: L4-L4
+        valid_from: null
+        valid_to: null
+        status: current
+        supersedes_id: null
+        confidence: 0.98
+        extracted_by: deepseek-flash
+        created_at: '2026-12-29T08:26:00+00:00'
+        updated_at: '2026-12-29T08:26:00+00:00'
+    - identity:
+      - ff_call-my-name_md_07c8e87e
+      - 名字
+      - 作者的名字
+      - 被喊错的情况
+      - 常有
+      - 作者从小到大被喊错名字是常有的事。
+      - null
+      - null
+      - 从小到大，被喊错名字是常有的
+      fact:
+        fact_id: fact_cb9c7718acc4b3110c656292075298d5b7798f2fcc107a78fe6a7acbe2914107
+        topic: 名字
+        subject: 作者的名字
+        predicate: 被喊错的情况
+        object: 常有
+        statement: 作者从小到大被喊错名字是常有的事。
+        visibility: public
+        source_doc_id: ff_call-my-name_md_07c8e87e
+        evidence_quote: 从小到大，被喊错名字是常有的
+        evidence_anchor: L6-L6
+        valid_from: null
+        valid_to: null
+        status: current
+        supersedes_id: null
+        confidence: 0.97
+        extracted_by: deepseek-flash
+        created_at: '2026-12-29T08:26:00+00:00'
+        updated_at: '2026-12-29T08:26:00+00:00'
+    - identity:
+      - ff_call-my-name_md_07c8e87e
+      - 名字
+      - 作者的母亲
+      - 对作者名字的评价
+      - 读起来拗口
+      - 作者的母亲说作者的名字读起来很拗口。
+      - null
+      - null
+      - 连我的母亲都说我的名字读起来很拗口
+      fact:
+        fact_id: fact_b912dec3df43091d4b0fffceb975888c03abe10d069af989d817a780174cf94f
+        topic: 名字
+        subject: 作者的母亲
+        predicate: 对作者名字的评价
+        object: 读起来拗口
+        statement: 作者的母亲说作者的名字读起来很拗口。
+        visibility: public
+        source_doc_id: ff_call-my-name_md_07c8e87e
+        evidence_quote: 连我的母亲都说我的名字读起来很拗口
+        evidence_anchor: L6-L6
+        valid_from: null
+        valid_to: null
+        status: current
+        supersedes_id: null
+        confidence: 0.98
+        extracted_by: deepseek-flash
+        created_at: '2026-12-29T08:26:00+00:00'
+        updated_at: '2026-12-29T08:26:00+00:00'
+    - identity:
+      - ff_call-my-name_md_07c8e87e
+      - 名字
+      - 作者的名字
+      - 被写错的情况
+      - 常事
+      - 作者的名字被写错是常事。
+      - null
+      - null
+      - 被写错名字更是常事
+      fact:
+        fact_id: fact_b5b767d7f90aa5b940b7121378fdd066b71e2a5f6b1b336b555e419c085b905f
+        topic: 名字
+        subject: 作者的名字
+        predicate: 被写错的情况
+        object: 常事
+        statement: 作者的名字被写错是常事。
+        visibility: public
+        source_doc_id: ff_call-my-name_md_07c8e87e
+        evidence_quote: 被写错名字更是常事
+        evidence_anchor: L6-L6
+        valid_from: null
+        valid_to: null
+        status: current
+        supersedes_id: null
+        confidence: 0.97
+        extracted_by: deepseek-flash
+        created_at: '2026-12-29T08:26:00+00:00'
+        updated_at: '2026-12-29T08:26:00+00:00'
+    - identity:
+      - ff_call-my-name_md_07c8e87e
+      - 称呼
+      - 作者
+      - 面对陌生人时的困难
+      - 不知如何告知称呼
+      - 作者面对陌生人时不知道如何告诉别人对自己的称呼。
+      - null
+      - null
+      - 一个不喜欢的名字让我在面对陌生人时，不知道如何告诉别人对我的称呼。
+      fact:
+        fact_id: fact_1ef0929aadb9a6fb69f9bb6f920c2181ec73878b128b87515a7daa9ac164dab1
+        topic: 称呼
+        subject: 作者
+        predicate: 面对陌生人时的困难
+        object: 不知如何告知称呼
+        statement: 作者面对陌生人时不知道如何告诉别人对自己的称呼。
+        visibility: public
+        source_doc_id: ff_call-my-name_md_07c8e87e
+        evidence_quote: 一个不喜欢的名字让我在面对陌生人时，不知道如何告诉别人对我的称呼。
+        evidence_anchor: L8-L8
+        valid_from: null
+        valid_to: null
+        status: current
+        supersedes_id: null
+        confidence: 0.97
+        extracted_by: deepseek-flash
+        created_at: '2026-12-29T08:26:00+00:00'
+        updated_at: '2026-12-29T08:26:00+00:00'
+    - identity:
+      - ff_call-my-name_md_07c8e87e
+      - 称呼
+      - 作者上大学一年多后的朋友
+      - 称呼方式
+      - 没有称呼
+      - 作者上大学一年多后，与几个打球的朋友之间从不喊名字，没有任何称呼。
+      - null
+      - null
+      - 上大学一年多，没有很亲密的朋友，跟几个打球的哥们一起也从不喊名字，没有任何称呼
+      fact:
+        fact_id: fact_0d12bf3f98970f639fed186d24edc2d20ea99d51a811bbdfb55986a7f6d603ac
+        topic: 称呼
+        subject: 作者上大学一年多后的朋友
+        predicate: 称呼方式
+        object: 没有称呼
+        statement: 作者上大学一年多后，与几个打球的朋友之间从不喊名字，没有任何称呼。
+        visibility: public
+        source_doc_id: ff_call-my-name_md_07c8e87e
+        evidence_quote: 上大学一年多，没有很亲密的朋友，跟几个打球的哥们一起也从不喊名字，没有任何称呼
+        evidence_anchor: L10-L10
+        valid_from: null
+        valid_to: null
+        status: current
+        supersedes_id: null
+        confidence: 0.96
+        extracted_by: deepseek-flash
+        created_at: '2026-12-29T08:26:00+00:00'
+        updated_at: '2026-12-29T08:26:00+00:00'
+    - identity:
+      - ff_call-my-name_md_07c8e87e
+      - 名字
+      - 作者
+      - 对网名的满意度
+      - 未找到真正喜欢的
+      - 作者从第一个QQ名开始，每次换新网名都觉得旧名字很土、很蠢或很小学生，尚未找到真正喜欢的网名。
+      - null
+      - null
+      - 从第一个QQ名开始，每一次换新的网名，都感觉旧的名字很土/很蠢/很小学生
+      fact:
+        fact_id: fact_8bff6c7facba5ba950c5dcce91df8a25c49bbe273b29e65c77792f65217aa0ce
+        topic: 名字
+        subject: 作者
+        predicate: 对网名的满意度
+        object: 未找到真正喜欢的
+        statement: 作者从第一个QQ名开始，每次换新网名都觉得旧名字很土、很蠢或很小学生，尚未找到真正喜欢的网名。
+        visibility: public
+        source_doc_id: ff_call-my-name_md_07c8e87e
+        evidence_quote: 从第一个QQ名开始，每一次换新的网名，都感觉旧的名字很土/很蠢/很小学生
+        evidence_anchor: L12-L12
+        valid_from: null
+        valid_to: null
+        status: current
+        supersedes_id: null
+        confidence: 0.95
+        extracted_by: deepseek-flash
+        created_at: '2026-12-29T08:26:00+00:00'
+        updated_at: '2026-12-29T08:26:00+00:00'
+    - identity:
+      - ff_call-my-name_md_07c8e87e
+      - 称呼
+      - 作者
+      - 希望别人想到自己时想到的内容
+      - 好听的名称
+      - 作者希望别人想到自己时第一时间想到一个好听的名称，而不是“那哥们”或“那个人”。
+      - null
+      - null
+      - 我希望别人想到我第一时间想到一个好听的名称，而不是“那哥们”、“那个人”。
+      fact:
+        fact_id: fact_07244bb8eef4dbfad359e31c02149b45d2433905b99231b59cd3b748c2264ab0
+        topic: 称呼
+        subject: 作者
+        predicate: 希望别人想到自己时想到的内容
+        object: 好听的名称
+        statement: 作者希望别人想到自己时第一时间想到一个好听的名称，而不是“那哥们”或“那个人”。
+        visibility: public
+        source_doc_id: ff_call-my-name_md_07c8e87e
+        evidence_quote: 我希望别人想到我第一时间想到一个好听的名称，而不是“那哥们”、“那个人”。
+        evidence_anchor: L14-L14
+        valid_from: null
+        valid_to: null
+        status: current
+        supersedes_id: null
+        confidence: 0.97
+        extracted_by: deepseek-flash
+        created_at: '2026-12-29T08:26:00+00:00'
+        updated_at: '2026-12-29T08:26:00+00:00'
+    reviews: []
+---
+
+## 摘要
+
+作者自述从小不喜欢自己的名字，认为它难写、无语义且常被读错或写错，因此面对陌生人时不知如何介绍称呼；上大学一年多后，作者与打球的朋友之间也几乎没有称呼，并希望找到一个自己喜欢、别人也愿意用来称呼自己的名字。
+
+## 主张
+
+- 作者自小学记事以来一直不那么喜欢自己的名字。（`fact_7f0e53c235445a45c72c05cd41ee3412ddff17ce92d28d526847916ae3bd4543`，`L4-L4`，现行）
+- 作者认为自己的名字难写且没有任何语义。（`fact_5df3bc8e7a8aef0ac5476852864e9ed6c66cb6b9b8e2c4beaf4ef5752d1cea91`，`L4-L4`，现行）
+- 作者从小到大被喊错名字是常有的事。（`fact_cb9c7718acc4b3110c656292075298d5b7798f2fcc107a78fe6a7acbe2914107`，`L6-L6`，现行）
+- 作者的母亲说作者的名字读起来很拗口。（`fact_b912dec3df43091d4b0fffceb975888c03abe10d069af989d817a780174cf94f`，`L6-L6`，现行）
+- 作者的名字被写错是常事。（`fact_b5b767d7f90aa5b940b7121378fdd066b71e2a5f6b1b336b555e419c085b905f`，`L6-L6`，现行）
+- 作者面对陌生人时不知道如何告诉别人对自己的称呼。（`fact_1ef0929aadb9a6fb69f9bb6f920c2181ec73878b128b87515a7daa9ac164dab1`，`L8-L8`，现行）
+- 作者上大学一年多后，与几个打球的朋友之间从不喊名字，没有任何称呼。（`fact_0d12bf3f98970f639fed186d24edc2d20ea99d51a811bbdfb55986a7f6d603ac`，`L10-L10`，现行）
+- 作者从第一个QQ名开始，每次换新网名都觉得旧名字很土、很蠢或很小学生，尚未找到真正喜欢的网名。（`fact_8bff6c7facba5ba950c5dcce91df8a25c49bbe273b29e65c77792f65217aa0ce`，`L12-L12`，现行）
+- 作者希望别人想到自己时第一时间想到一个好听的名称，而不是“那哥们”或“那个人”。（`fact_07244bb8eef4dbfad359e31c02149b45d2433905b99231b59cd3b748c2264ab0`，`L14-L14`，现行）
+
+## 相关
+
+（暂无已核实的双链）
+
+## 来源
+
+- 原始文档：`ff_call-my-name_md_07c8e87e`（`public/raw/firefly/ff_call-my-name_md_07c8e87e.md`）

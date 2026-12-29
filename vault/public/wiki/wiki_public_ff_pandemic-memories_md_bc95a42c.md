@@ -1,0 +1,342 @@
+---
+id: wiki_public_ff_pandemic-memories_md_bc95a42c
+title: 2020年的严寒（编译）
+source_type: wiki
+source_path: pandemic-memories.md
+source_hash: sha256:ef645f62662a8088ac1ddf227e01aa512b8d029013497c366e265d5154e6d65f
+visibility: public
+updated_at: '2026-08-23'
+tags:
+- 疫情
+- 回忆
+status: active
+supersedes: []
+layer: wiki
+summary: 作者回忆了2019年前的小学时光、2020年初疫情开始后的网课与初中生活、2022年末高一上学期疫情集中爆发时的经历，以及2025年接触AI后面对专业选择和经济下行的焦虑。文中还提到发烧时体温枪测得42.9℃。
+entities:
+- 叮咚鸡
+- DeepSeek
+- AI
+extra:
+  m3:
+    version: 1
+    raw_doc_id: ff_pandemic-memories_md_bc95a42c
+    fingerprint: sha256:5187177ca5d05334beee96c61a55a1f5ad1fd0e051dee5de6523af1b6c41992e
+    facts:
+    - identity:
+      - ff_pandemic-memories_md_bc95a42c
+      - 疫情
+      - 2020年初初一的寒假
+      - 生活状态
+      - 疫情打断生活
+      - 2020年初初一的寒假，突如其来的疫情打断了作者的生活。
+      - null
+      - null
+      - 2020年初，初一的寒假，突如其来的疫情打断了生活。
+      fact:
+        fact_id: fact_40f547f1fe12a2d230a06a0c4d3a11294885bb0fc2e2da9d021943620d73aab2
+        topic: 疫情
+        subject: 2020年初初一的寒假
+        predicate: 生活状态
+        object: 疫情打断生活
+        statement: 2020年初初一的寒假，突如其来的疫情打断了作者的生活。
+        visibility: public
+        source_doc_id: ff_pandemic-memories_md_bc95a42c
+        evidence_quote: 2020年初，初一的寒假，突如其来的疫情打断了生活。
+        evidence_anchor: L6-L6
+        valid_from: null
+        valid_to: null
+        status: current
+        supersedes_id: null
+        confidence: 0.95
+        extracted_by: deepseek-flash
+        created_at: '2026-12-29T08:36:40+00:00'
+        updated_at: '2026-12-29T08:36:40+00:00'
+    - identity:
+      - ff_pandemic-memories_md_bc95a42c
+      - 疫情
+      - 网课时期
+      - 行为
+      - 上课和晚修打游戏
+      - 网课时期，作者渐渐开始上课打游戏，晚修也打游戏。
+      - null
+      - null
+      - 网课时期，作为一个爱玩游戏的小孩，渐渐开始上课打游戏，晚修也打游戏
+      fact:
+        fact_id: fact_494d48dfb597d86195d7a5b8a07be7a221a0e81860909ad2a19b6b74c210ed2b
+        topic: 疫情
+        subject: 网课时期
+        predicate: 行为
+        object: 上课和晚修打游戏
+        statement: 网课时期，作者渐渐开始上课打游戏，晚修也打游戏。
+        visibility: public
+        source_doc_id: ff_pandemic-memories_md_bc95a42c
+        evidence_quote: 网课时期，作为一个爱玩游戏的小孩，渐渐开始上课打游戏，晚修也打游戏
+        evidence_anchor: L6-L6
+        valid_from: null
+        valid_to: null
+        status: current
+        supersedes_id: null
+        confidence: 0.95
+        extracted_by: deepseek-flash
+        created_at: '2026-12-29T08:36:40+00:00'
+        updated_at: '2026-12-29T08:36:40+00:00'
+    - identity:
+      - ff_pandemic-memories_md_bc95a42c
+      - 疫情
+      - 网课时期
+      - 后果
+      - 十几次不交作业被找家长
+      - 网课时期，作者十几次不交作业，最后被老师找家长，还被妈妈骂了一顿。
+      - null
+      - null
+      - 十几次不交作业最后被老师找家长了，还被妈妈骂了一顿
+      fact:
+        fact_id: fact_f7006dda292040e057299a806b2c89e76131b4658940c6d3587429e25a11eddf
+        topic: 疫情
+        subject: 网课时期
+        predicate: 后果
+        object: 十几次不交作业被找家长
+        statement: 网课时期，作者十几次不交作业，最后被老师找家长，还被妈妈骂了一顿。
+        visibility: public
+        source_doc_id: ff_pandemic-memories_md_bc95a42c
+        evidence_quote: 十几次不交作业最后被老师找家长了，还被妈妈骂了一顿
+        evidence_anchor: L6-L6
+        valid_from: null
+        valid_to: null
+        status: current
+        supersedes_id: null
+        confidence: 0.95
+        extracted_by: deepseek-flash
+        created_at: '2026-12-29T08:36:40+00:00'
+        updated_at: '2026-12-29T08:36:40+00:00'
+    - identity:
+      - ff_pandemic-memories_md_bc95a42c
+      - 疫情
+      - 网课结束后的初中三年
+      - 疫情贯穿情况
+      - 贯穿始终
+      - 网课结束后的初中三年被疫情贯穿始终。
+      - null
+      - null
+      - 网课结束后的初中三年被疫情贯穿始终。
+      fact:
+        fact_id: fact_342458ad1620ba9009cd428c844e533c22adbea232a7aa8f5967ea0b678c55b6
+        topic: 疫情
+        subject: 网课结束后的初中三年
+        predicate: 疫情贯穿情况
+        object: 贯穿始终
+        statement: 网课结束后的初中三年被疫情贯穿始终。
+        visibility: public
+        source_doc_id: ff_pandemic-memories_md_bc95a42c
+        evidence_quote: 网课结束后的初中三年被疫情贯穿始终。
+        evidence_anchor: L7-L7
+        valid_from: null
+        valid_to: null
+        status: current
+        supersedes_id: null
+        confidence: 0.95
+        extracted_by: deepseek-flash
+        created_at: '2026-12-29T08:36:40+00:00'
+        updated_at: '2026-12-29T08:36:40+00:00'
+    - identity:
+      - ff_pandemic-memories_md_bc95a42c
+      - 疫情
+      - 2022年末高一上学期
+      - 疫情状况
+      - 集中爆发
+      - 2022年末高一上学期，那年冬天挺冷，疫情集中爆发。
+      - null
+      - null
+      - 2022年末，高一上学期。那年冬天挺冷，疫情集中爆发。
+      fact:
+        fact_id: fact_c7c94d3708825d4b890ae2ae6c3601aa3412414898ebbde69ab476725cfdc4fb
+        topic: 疫情
+        subject: 2022年末高一上学期
+        predicate: 疫情状况
+        object: 集中爆发
+        statement: 2022年末高一上学期，那年冬天挺冷，疫情集中爆发。
+        visibility: public
+        source_doc_id: ff_pandemic-memories_md_bc95a42c
+        evidence_quote: 2022年末，高一上学期。那年冬天挺冷，疫情集中爆发。
+        evidence_anchor: L9-L9
+        valid_from: null
+        valid_to: null
+        status: current
+        supersedes_id: null
+        confidence: 0.95
+        extracted_by: deepseek-flash
+        created_at: '2026-12-29T08:36:40+00:00'
+        updated_at: '2026-12-29T08:36:40+00:00'
+    - identity:
+      - ff_pandemic-memories_md_bc95a42c
+      - 疫情
+      - 2022年12月教室
+      - 到课人数
+      - 只剩十几个同学
+      - 2022年12月，教室里同学一天比一天少，最后一间教室只剩稀稀拉拉的十几个同学。
+      - null
+      - null
+      - 12月，教室里的同学一天比一天少，老师也是，最后一间教室只剩稀稀拉拉的十几个同学
+      fact:
+        fact_id: fact_912097c765ab2c853dce9cb0ebf58766baba3477700efe2558b2e69be75c8618
+        topic: 疫情
+        subject: 2022年12月教室
+        predicate: 到课人数
+        object: 只剩十几个同学
+        statement: 2022年12月，教室里同学一天比一天少，最后一间教室只剩稀稀拉拉的十几个同学。
+        visibility: public
+        source_doc_id: ff_pandemic-memories_md_bc95a42c
+        evidence_quote: 12月，教室里的同学一天比一天少，老师也是，最后一间教室只剩稀稀拉拉的十几个同学
+        evidence_anchor: L9-L9
+        valid_from: null
+        valid_to: null
+        status: current
+        supersedes_id: null
+        confidence: 0.9
+        extracted_by: deepseek-flash
+        created_at: '2026-12-29T08:36:40+00:00'
+        updated_at: '2026-12-29T08:36:40+00:00'
+    - identity:
+      - ff_pandemic-memories_md_bc95a42c
+      - 发烧
+      - 作者发烧第二天下午
+      - 体温枪测得体温
+      - 42.9℃
+      - 作者发烧第二天下午，体温枪对着肚子测得42.9℃。
+      - null
+      - null
+      - 到下午，体温枪对着肚子一测，42.9℃。
+      fact:
+        fact_id: fact_68843481c5a6529dfd3ffef12e460f9bda1d7879fd3610ef16937365ae682005
+        topic: 发烧
+        subject: 作者发烧第二天下午
+        predicate: 体温枪测得体温
+        object: 42.9℃
+        statement: 作者发烧第二天下午，体温枪对着肚子测得42.9℃。
+        visibility: public
+        source_doc_id: ff_pandemic-memories_md_bc95a42c
+        evidence_quote: 到下午，体温枪对着肚子一测，42.9℃。
+        evidence_anchor: L11-L11
+        valid_from: null
+        valid_to: null
+        status: current
+        supersedes_id: null
+        confidence: 0.95
+        extracted_by: deepseek-flash
+        created_at: '2026-12-29T08:36:40+00:00'
+        updated_at: '2026-12-29T08:36:40+00:00'
+    - identity:
+      - ff_pandemic-memories_md_bc95a42c
+      - 发烧
+      - 作者
+      - 症状持续时间
+      - 一天
+      - 作者烧了一天就好了，也不见什么别的症状。
+      - null
+      - null
+      - 烧了一天就好了，也不见什么别的症状
+      fact:
+        fact_id: fact_f0fb0ec724d84934569bd0915c867d0746635cada2858a9e55629de858539dde
+        topic: 发烧
+        subject: 作者
+        predicate: 症状持续时间
+        object: 一天
+        statement: 作者烧了一天就好了，也不见什么别的症状。
+        visibility: public
+        source_doc_id: ff_pandemic-memories_md_bc95a42c
+        evidence_quote: 烧了一天就好了，也不见什么别的症状
+        evidence_anchor: L11-L11
+        valid_from: null
+        valid_to: null
+        status: current
+        supersedes_id: null
+        confidence: 0.95
+        extracted_by: deepseek-flash
+        created_at: '2026-12-29T08:36:40+00:00'
+        updated_at: '2026-12-29T08:36:40+00:00'
+    - identity:
+      - ff_pandemic-memories_md_bc95a42c
+      - AI
+      - 2025年上半年
+      - 接触情况
+      - DeepSeek出世后接触AI
+      - 2025年上半年DeepSeek的出世让作者真正接触到了AI，从此人工智能成为生活中的重要话题。
+      - null
+      - null
+      - 2025，上半年DeepSeek的出世真正让我接触到了AI，从此人工智能成为了生活中的重要话题。
+      fact:
+        fact_id: fact_6b6c54a5d926bb527bf3776365a4c485b945d1b76bcda79a2e2c06b41dd0c9f1
+        topic: AI
+        subject: 2025年上半年
+        predicate: 接触情况
+        object: DeepSeek出世后接触AI
+        statement: 2025年上半年DeepSeek的出世让作者真正接触到了AI，从此人工智能成为生活中的重要话题。
+        visibility: public
+        source_doc_id: ff_pandemic-memories_md_bc95a42c
+        evidence_quote: 2025，上半年DeepSeek的出世真正让我接触到了AI，从此人工智能成为了生活中的重要话题。
+        evidence_anchor: L13-L13
+        valid_from: null
+        valid_to: null
+        status: current
+        supersedes_id: null
+        confidence: 0.9
+        extracted_by: deepseek-flash
+        created_at: '2026-12-29T08:36:40+00:00'
+        updated_at: '2026-12-29T08:36:40+00:00'
+    - identity:
+      - ff_pandemic-memories_md_bc95a42c
+      - 焦虑
+      - 2025年下半年
+      - 焦虑来源
+      - 经济下行和人工智能冲击
+      - 2025年下半年面临专业选择和大学生活，经济下行和人工智能冲击给作者带来巨大焦虑。
+      - null
+      - null
+      - 下半年面临专业选择和大学生活，经济下行和人工智能冲击给我了巨大的焦虑。
+      fact:
+        fact_id: fact_24d909f281236b697769e6c94032156b29d3a360a773bde018988ee1a249adae
+        topic: 焦虑
+        subject: 2025年下半年
+        predicate: 焦虑来源
+        object: 经济下行和人工智能冲击
+        statement: 2025年下半年面临专业选择和大学生活，经济下行和人工智能冲击给作者带来巨大焦虑。
+        visibility: public
+        source_doc_id: ff_pandemic-memories_md_bc95a42c
+        evidence_quote: 下半年面临专业选择和大学生活，经济下行和人工智能冲击给我了巨大的焦虑。
+        evidence_anchor: L13-L13
+        valid_from: null
+        valid_to: null
+        status: current
+        supersedes_id: null
+        confidence: 0.9
+        extracted_by: deepseek-flash
+        created_at: '2026-12-29T08:36:40+00:00'
+        updated_at: '2026-12-29T08:36:40+00:00'
+    reviews: []
+---
+
+## 摘要
+
+作者回忆了2019年前的小学时光、2020年初疫情开始后的网课与初中生活、2022年末高一上学期疫情集中爆发时的经历，以及2025年接触AI后面对专业选择和经济下行的焦虑。文中还提到发烧时体温枪测得42.9℃。
+
+## 主张
+
+- 2020年初初一的寒假，突如其来的疫情打断了作者的生活。（`fact_40f547f1fe12a2d230a06a0c4d3a11294885bb0fc2e2da9d021943620d73aab2`，`L6-L6`，现行）
+- 网课时期，作者渐渐开始上课打游戏，晚修也打游戏。（`fact_494d48dfb597d86195d7a5b8a07be7a221a0e81860909ad2a19b6b74c210ed2b`，`L6-L6`，现行）
+- 网课时期，作者十几次不交作业，最后被老师找家长，还被妈妈骂了一顿。（`fact_f7006dda292040e057299a806b2c89e76131b4658940c6d3587429e25a11eddf`，`L6-L6`，现行）
+- 网课结束后的初中三年被疫情贯穿始终。（`fact_342458ad1620ba9009cd428c844e533c22adbea232a7aa8f5967ea0b678c55b6`，`L7-L7`，现行）
+- 2022年末高一上学期，那年冬天挺冷，疫情集中爆发。（`fact_c7c94d3708825d4b890ae2ae6c3601aa3412414898ebbde69ab476725cfdc4fb`，`L9-L9`，现行）
+- 2022年12月，教室里同学一天比一天少，最后一间教室只剩稀稀拉拉的十几个同学。（`fact_912097c765ab2c853dce9cb0ebf58766baba3477700efe2558b2e69be75c8618`，`L9-L9`，现行）
+- 作者发烧第二天下午，体温枪对着肚子测得42.9℃。（`fact_68843481c5a6529dfd3ffef12e460f9bda1d7879fd3610ef16937365ae682005`，`L11-L11`，现行）
+- 作者烧了一天就好了，也不见什么别的症状。（`fact_f0fb0ec724d84934569bd0915c867d0746635cada2858a9e55629de858539dde`，`L11-L11`，现行）
+- 2025年上半年DeepSeek的出世让作者真正接触到了AI，从此人工智能成为生活中的重要话题。（`fact_6b6c54a5d926bb527bf3776365a4c485b945d1b76bcda79a2e2c06b41dd0c9f1`，`L13-L13`，现行）
+- 2025年下半年面临专业选择和大学生活，经济下行和人工智能冲击给作者带来巨大焦虑。（`fact_24d909f281236b697769e6c94032156b29d3a360a773bde018988ee1a249adae`，`L13-L13`，现行）
+
+## 相关
+
+（暂无已核实的双链）
+
+## 来源
+
+- 原始文档：`ff_pandemic-memories_md_bc95a42c`（`public/raw/firefly/ff_pandemic-memories_md_bc95a42c.md`）

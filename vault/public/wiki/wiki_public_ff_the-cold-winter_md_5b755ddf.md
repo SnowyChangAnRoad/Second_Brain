@@ -1,0 +1,310 @@
+---
+id: wiki_public_ff_the-cold-winter_md_5b755ddf
+title: 严冬已至（编译）
+source_type: wiki
+source_path: the-cold-winter.md
+source_hash: sha256:e036b9739750b4640b0e5430d2a306b528c23ab2e17337d6bc7eebc4b6d44ac0
+visibility: public
+updated_at: '2026-12-08'
+tags:
+- 冬天
+- 精神
+status: active
+supersedes: []
+layer: wiki
+summary: 作者回顾去年十一月因骑车摔伤膝盖而长期宅在宿舍、停止跑步并陷入阴郁的冬天，又记录今年十月和十二月面对寒冷与迷茫时，仍能通过做有意义的事、产出成果和亲友的关爱坚定前行。
+entities:
+- 秦岭
+extra:
+  m3:
+    version: 1
+    raw_doc_id: ff_the-cold-winter_md_5b755ddf
+    fingerprint: sha256:28835d70cc732b26a7a34796bd70fd84a70478b8fc3907742196375faab1688d
+    facts:
+    - identity:
+      - ff_the-cold-winter_md_5b755ddf
+      - 入冬
+      - 去年十一月
+      - 骑车摔伤部位
+      - 膝盖
+      - 去年十一月，作者骑车摔倒并伤到膝盖。
+      - null
+      - null
+      - 十一月，骑车摔了，受伤的前两天痛得难以入眠。因为膝盖受伤了，被迫放弃了一切运动，开始长期宅在宿舍的日子。
+      fact:
+        fact_id: fact_304c82272fcb56ae28974b08e0597ca59f75eaf6b156c9be124746c920ce2f9a
+        topic: 入冬
+        subject: 去年十一月
+        predicate: 骑车摔伤部位
+        object: 膝盖
+        statement: 去年十一月，作者骑车摔倒并伤到膝盖。
+        visibility: public
+        source_doc_id: ff_the-cold-winter_md_5b755ddf
+        evidence_quote: 十一月，骑车摔了，受伤的前两天痛得难以入眠。因为膝盖受伤了，被迫放弃了一切运动，开始长期宅在宿舍的日子。
+        evidence_anchor: L13-L13
+        valid_from: null
+        valid_to: null
+        status: current
+        supersedes_id: null
+        confidence: 0.95
+        extracted_by: deepseek-flash
+        created_at: '2026-12-29T08:37:07+00:00'
+        updated_at: '2026-12-29T08:37:07+00:00'
+    - identity:
+      - ff_the-cold-winter_md_5b755ddf
+      - 入冬
+      - 去年冬天
+      - 跑步习惯
+      - 停止
+      - 去年冬天，作者因寒冷停止了坚持两年的跑步习惯。
+      - null
+      - null
+      - 因为寒冷，我停止了坚持两年的跑步习惯。
+      fact:
+        fact_id: fact_6a8be672fcf411cea9aeb2221f65676d8125d79a1455e958bf05486d4014df8f
+        topic: 入冬
+        subject: 去年冬天
+        predicate: 跑步习惯
+        object: 停止
+        statement: 去年冬天，作者因寒冷停止了坚持两年的跑步习惯。
+        visibility: public
+        source_doc_id: ff_the-cold-winter_md_5b755ddf
+        evidence_quote: 因为寒冷，我停止了坚持两年的跑步习惯。
+        evidence_anchor: L20-L20
+        valid_from: null
+        valid_to: null
+        status: current
+        supersedes_id: null
+        confidence: 0.95
+        extracted_by: deepseek-flash
+        created_at: '2026-12-29T08:37:07+00:00'
+        updated_at: '2026-12-29T08:37:07+00:00'
+    - identity:
+      - ff_the-cold-winter_md_5b755ddf
+      - 入冬
+      - 2026年10月20日
+      - 天气
+      - 微雨
+      - 2026年10月20日，作者出宿舍吃饭时遇到微雨。
+      - null
+      - null
+      - 2026.10.20 出宿舍吃饭遇微雨有感。
+      fact:
+        fact_id: fact_7aadcdc1a697230d92031202365e8b4f412cf6348e1ddc7208a67c74d728ca2f
+        topic: 入冬
+        subject: 2026年10月20日
+        predicate: 天气
+        object: 微雨
+        statement: 2026年10月20日，作者出宿舍吃饭时遇到微雨。
+        visibility: public
+        source_doc_id: ff_the-cold-winter_md_5b755ddf
+        evidence_quote: 2026.10.20 出宿舍吃饭遇微雨有感。
+        evidence_anchor: L35-L35
+        valid_from: null
+        valid_to: null
+        status: current
+        supersedes_id: null
+        confidence: 0.95
+        extracted_by: deepseek-flash
+        created_at: '2026-12-29T08:37:07+00:00'
+        updated_at: '2026-12-29T08:37:07+00:00'
+    - identity:
+      - ff_the-cold-winter_md_5b755ddf
+      - 入冬
+      - 2026年12月8日
+      - 天气
+      - 雨夹雪
+      - 2026年12月8日是雨夹雪天气。
+      - null
+      - null
+      - 今天是雨夹雪，2℃的气温冻得人直哆嗦。
+      fact:
+        fact_id: fact_3669155b26c5de5d796f9ce2e14bc370a331205777d4c7fee6f9b45fed08c12d
+        topic: 入冬
+        subject: 2026年12月8日
+        predicate: 天气
+        object: 雨夹雪
+        statement: 2026年12月8日是雨夹雪天气。
+        visibility: public
+        source_doc_id: ff_the-cold-winter_md_5b755ddf
+        evidence_quote: 今天是雨夹雪，2℃的气温冻得人直哆嗦。
+        evidence_anchor: L41-L41
+        valid_from: null
+        valid_to: null
+        status: current
+        supersedes_id: null
+        confidence: 0.9
+        extracted_by: deepseek-flash
+        created_at: '2026-12-29T08:37:07+00:00'
+        updated_at: '2026-12-29T08:37:07+00:00'
+    - identity:
+      - ff_the-cold-winter_md_5b755ddf
+      - 入冬
+      - 2026年12月8日
+      - 气温
+      - 2℃
+      - 2026年12月8日的气温为2℃。
+      - null
+      - null
+      - 今天是雨夹雪，2℃的气温冻得人直哆嗦。
+      fact:
+        fact_id: fact_f1043d541f09b5d82820ecf33c31f7597742a6bb88e83943c653946782310f41
+        topic: 入冬
+        subject: 2026年12月8日
+        predicate: 气温
+        object: 2℃
+        statement: 2026年12月8日的气温为2℃。
+        visibility: public
+        source_doc_id: ff_the-cold-winter_md_5b755ddf
+        evidence_quote: 今天是雨夹雪，2℃的气温冻得人直哆嗦。
+        evidence_anchor: L41-L41
+        valid_from: null
+        valid_to: null
+        status: current
+        supersedes_id: null
+        confidence: 0.95
+        extracted_by: deepseek-flash
+        created_at: '2026-12-29T08:37:07+00:00'
+        updated_at: '2026-12-29T08:37:07+00:00'
+    - identity:
+      - ff_the-cold-winter_md_5b755ddf
+      - 入冬
+      - 作者
+      - 灰色毛衣来源
+      - 奶奶织的
+      - 作者衣柜左边的灰色毛衣是奶奶织的。
+      - null
+      - null
+      - 左边挂着的灰色毛衣是奶奶织的。
+      fact:
+        fact_id: fact_becb41eed3119360e8c1756471166e7d890f2c3f57c6b89e9885213a43b827f1
+        topic: 入冬
+        subject: 作者
+        predicate: 灰色毛衣来源
+        object: 奶奶织的
+        statement: 作者衣柜左边的灰色毛衣是奶奶织的。
+        visibility: public
+        source_doc_id: ff_the-cold-winter_md_5b755ddf
+        evidence_quote: 左边挂着的灰色毛衣是奶奶织的。
+        evidence_anchor: L52-L52
+        valid_from: null
+        valid_to: null
+        status: current
+        supersedes_id: null
+        confidence: 0.95
+        extracted_by: deepseek-flash
+        created_at: '2026-12-29T08:37:07+00:00'
+        updated_at: '2026-12-29T08:37:07+00:00'
+    - identity:
+      - ff_the-cold-winter_md_5b755ddf
+      - 入冬
+      - 作者
+      - 黑色羽绒来源
+      - 妈妈寄来的
+      - 作者衣柜旁的黑色羽绒是妈妈寄来的。
+      - null
+      - null
+      - 旁边的黑色羽绒是妈妈寄来的，厚实又好看。
+      fact:
+        fact_id: fact_a1d1354d221f7087489539b11a705a23ebebaf13c4b8395f1eedfeaf80054c98
+        topic: 入冬
+        subject: 作者
+        predicate: 黑色羽绒来源
+        object: 妈妈寄来的
+        statement: 作者衣柜旁的黑色羽绒是妈妈寄来的。
+        visibility: public
+        source_doc_id: ff_the-cold-winter_md_5b755ddf
+        evidence_quote: 旁边的黑色羽绒是妈妈寄来的，厚实又好看。
+        evidence_anchor: L53-L53
+        valid_from: null
+        valid_to: null
+        status: current
+        supersedes_id: null
+        confidence: 0.95
+        extracted_by: deepseek-flash
+        created_at: '2026-12-29T08:37:07+00:00'
+        updated_at: '2026-12-29T08:37:07+00:00'
+    - identity:
+      - ff_the-cold-winter_md_5b755ddf
+      - 入冬
+      - 作者
+      - 加绒长裤来源
+      - 自己买的
+      - 作者衣柜下面叠起的加绒长裤是自己买的。
+      - null
+      - null
+      - 下面叠起的加绒长裤是我自己买的，摸起来令人安心。
+      fact:
+        fact_id: fact_a2cfc3742e0b76ca0b1247405dfee7ba81892c7d89ad01445e78a3a59152f398
+        topic: 入冬
+        subject: 作者
+        predicate: 加绒长裤来源
+        object: 自己买的
+        statement: 作者衣柜下面叠起的加绒长裤是自己买的。
+        visibility: public
+        source_doc_id: ff_the-cold-winter_md_5b755ddf
+        evidence_quote: 下面叠起的加绒长裤是我自己买的，摸起来令人安心。
+        evidence_anchor: L54-L54
+        valid_from: null
+        valid_to: null
+        status: current
+        supersedes_id: null
+        confidence: 0.95
+        extracted_by: deepseek-flash
+        created_at: '2026-12-29T08:37:07+00:00'
+        updated_at: '2026-12-29T08:37:07+00:00'
+    - identity:
+      - ff_the-cold-winter_md_5b755ddf
+      - 入冬
+      - 2026年12月8日
+      - 初雪
+      - 出现
+      - 2026年12月8日出现了初雪。
+      - null
+      - null
+      - 2026.12.8  初雪
+      fact:
+        fact_id: fact_b0d041010af6e615f61cc0adb9dfe0fbcd8f528a14735a3873a407a92c39dfeb
+        topic: 入冬
+        subject: 2026年12月8日
+        predicate: 初雪
+        object: 出现
+        statement: 2026年12月8日出现了初雪。
+        visibility: public
+        source_doc_id: ff_the-cold-winter_md_5b755ddf
+        evidence_quote: 2026.12.8  初雪
+        evidence_anchor: L60-L60
+        valid_from: null
+        valid_to: null
+        status: current
+        supersedes_id: null
+        confidence: 0.95
+        extracted_by: deepseek-flash
+        created_at: '2026-12-29T08:37:07+00:00'
+        updated_at: '2026-12-29T08:37:07+00:00'
+    reviews: []
+---
+
+## 摘要
+
+作者回顾去年十一月因骑车摔伤膝盖而长期宅在宿舍、停止跑步并陷入阴郁的冬天，又记录今年十月和十二月面对寒冷与迷茫时，仍能通过做有意义的事、产出成果和亲友的关爱坚定前行。
+
+## 主张
+
+- 去年十一月，作者骑车摔倒并伤到膝盖。（`fact_304c82272fcb56ae28974b08e0597ca59f75eaf6b156c9be124746c920ce2f9a`，`L13-L13`，现行）
+- 去年冬天，作者因寒冷停止了坚持两年的跑步习惯。（`fact_6a8be672fcf411cea9aeb2221f65676d8125d79a1455e958bf05486d4014df8f`，`L20-L20`，现行）
+- 2026年10月20日，作者出宿舍吃饭时遇到微雨。（`fact_7aadcdc1a697230d92031202365e8b4f412cf6348e1ddc7208a67c74d728ca2f`，`L35-L35`，现行）
+- 2026年12月8日是雨夹雪天气。（`fact_3669155b26c5de5d796f9ce2e14bc370a331205777d4c7fee6f9b45fed08c12d`，`L41-L41`，现行）
+- 2026年12月8日的气温为2℃。（`fact_f1043d541f09b5d82820ecf33c31f7597742a6bb88e83943c653946782310f41`，`L41-L41`，现行）
+- 作者衣柜左边的灰色毛衣是奶奶织的。（`fact_becb41eed3119360e8c1756471166e7d890f2c3f57c6b89e9885213a43b827f1`，`L52-L52`，现行）
+- 作者衣柜旁的黑色羽绒是妈妈寄来的。（`fact_a1d1354d221f7087489539b11a705a23ebebaf13c4b8395f1eedfeaf80054c98`，`L53-L53`，现行）
+- 作者衣柜下面叠起的加绒长裤是自己买的。（`fact_a2cfc3742e0b76ca0b1247405dfee7ba81892c7d89ad01445e78a3a59152f398`，`L54-L54`，现行）
+- 2026年12月8日出现了初雪。（`fact_b0d041010af6e615f61cc0adb9dfe0fbcd8f528a14735a3873a407a92c39dfeb`，`L60-L60`，现行）
+
+## 相关
+
+（暂无已核实的双链）
+
+## 来源
+
+- 原始文档：`ff_the-cold-winter_md_5b755ddf`（`public/raw/firefly/ff_the-cold-winter_md_5b755ddf.md`）

@@ -1,0 +1,400 @@
+---
+id: wiki_public_ff_courage-and-happiness_md_fb00c487
+title: 人在面对巨大的幸福会突然变得胆怯（编译）
+source_type: wiki
+source_path: courage-and-happiness.md
+source_hash: sha256:0d14961fcd7aee2f2ba67494fa82e37c7354a4c99d72ab69ff23d99b8d6cd6f4
+visibility: public
+updated_at: '2026-10-09'
+tags:
+- 思考
+- 语文
+- 作文
+- 幸福
+status: active
+supersedes: []
+layer: wiki
+summary: 文章围绕“人在面对巨大的幸福会突然变得胆怯，抓住幸福比忍耐痛苦更需要勇气”展开分析，认为胆怯源于害怕失去幸福和长期不幸福带来的不配得感，而抓住幸福需要主动作为；作者提出通过减轻对世俗幸福的滤镜、保持自我认同、把日常过得充实来积累勇气，同时承认有些幸福即使有勇气也未必能抓住。
+extra:
+  m3:
+    version: 1
+    raw_doc_id: ff_courage-and-happiness_md_fb00c487
+    fingerprint: sha256:f5a4e5a8ac077512bfac3defc1866bd4dd3f419c67caf53d1c96fcaea902eb5d
+    facts:
+    - identity:
+      - ff_courage-and-happiness_md_fb00c487
+      - 幸福
+      - 抓住幸福
+      - 勇气需求
+      - 比忍耐痛苦更需要勇气
+      - 抓住幸福比忍耐痛苦更需要勇气。
+      - null
+      - null
+      - 人在面对巨大的幸福会突然变得胆怯，抓住幸福比忍耐痛苦更需要勇气。
+      fact:
+        fact_id: fact_8b58f5629ffce31194a3a0a34c9afa2ef237c2c9e836c4bd6694dd01f73cdb19
+        topic: 幸福
+        subject: 抓住幸福
+        predicate: 勇气需求
+        object: 比忍耐痛苦更需要勇气
+        statement: 抓住幸福比忍耐痛苦更需要勇气。
+        visibility: public
+        source_doc_id: ff_courage-and-happiness_md_fb00c487
+        evidence_quote: 人在面对巨大的幸福会突然变得胆怯，抓住幸福比忍耐痛苦更需要勇气。
+        evidence_anchor: L4-L4
+        valid_from: null
+        valid_to: null
+        status: current
+        supersedes_id: null
+        confidence: 0.98
+        extracted_by: deepseek-flash
+        created_at: '2026-12-29T08:30:43+00:00'
+        updated_at: '2026-12-29T08:30:43+00:00'
+    - identity:
+      - ff_courage-and-happiness_md_fb00c487
+      - 幸福
+      - 人在面对巨大的幸福时
+      - 心理反应
+      - 突然变得胆怯
+      - 人在面对巨大的幸福时会突然变得胆怯。
+      - null
+      - null
+      - 人在面对巨大的幸福会突然变得胆怯，抓住幸福比忍耐痛苦更需要勇气。
+      fact:
+        fact_id: fact_d5c6a57e79889e678dbb0a578a339f82269ae051b30ce8c8121669f4f422cd51
+        topic: 幸福
+        subject: 人在面对巨大的幸福时
+        predicate: 心理反应
+        object: 突然变得胆怯
+        statement: 人在面对巨大的幸福时会突然变得胆怯。
+        visibility: public
+        source_doc_id: ff_courage-and-happiness_md_fb00c487
+        evidence_quote: 人在面对巨大的幸福会突然变得胆怯，抓住幸福比忍耐痛苦更需要勇气。
+        evidence_anchor: L4-L4
+        valid_from: null
+        valid_to: null
+        status: current
+        supersedes_id: null
+        confidence: 0.98
+        extracted_by: deepseek-flash
+        created_at: '2026-12-29T08:30:43+00:00'
+        updated_at: '2026-12-29T08:30:43+00:00'
+    - identity:
+      - ff_courage-and-happiness_md_fb00c487
+      - 幸福
+      - 人
+      - 胆怯原因
+      - 害怕拿不住幸福
+      - 人害怕的是自己拿不住幸福，以及眼前的幸福总有一天会失去。
+      - null
+      - null
+      - 人不会害怕幸福，人害怕的是自己拿不住幸福，害怕的是眼前的幸福总有一天会失去。
+      fact:
+        fact_id: fact_1234fc1c86d7f198ad996683425b03fd98ccac3966e4497b64320a6bee8d1bd9
+        topic: 幸福
+        subject: 人
+        predicate: 胆怯原因
+        object: 害怕拿不住幸福
+        statement: 人害怕的是自己拿不住幸福，以及眼前的幸福总有一天会失去。
+        visibility: public
+        source_doc_id: ff_courage-and-happiness_md_fb00c487
+        evidence_quote: 人不会害怕幸福，人害怕的是自己拿不住幸福，害怕的是眼前的幸福总有一天会失去。
+        evidence_anchor: L21-L21
+        valid_from: null
+        valid_to: null
+        status: current
+        supersedes_id: null
+        confidence: 0.95
+        extracted_by: deepseek-flash
+        created_at: '2026-12-29T08:30:43+00:00'
+        updated_at: '2026-12-29T08:30:43+00:00'
+    - identity:
+      - ff_courage-and-happiness_md_fb00c487
+      - 幸福
+      - 抓住幸福
+      - 性质
+      - 主动作为
+      - 抓住幸福需要主动作为。
+      - null
+      - null
+      - 忍耐痛苦是被动承受，而抓住幸福需要主动作为。
+      fact:
+        fact_id: fact_2eb68dd66e797e0097b7154281285608bda6a7129b4bbb42e9636074ef3b0aeb
+        topic: 幸福
+        subject: 抓住幸福
+        predicate: 性质
+        object: 主动作为
+        statement: 抓住幸福需要主动作为。
+        visibility: public
+        source_doc_id: ff_courage-and-happiness_md_fb00c487
+        evidence_quote: 忍耐痛苦是被动承受，而抓住幸福需要主动作为。
+        evidence_anchor: L22-L22
+        valid_from: null
+        valid_to: null
+        status: current
+        supersedes_id: null
+        confidence: 0.97
+        extracted_by: deepseek-flash
+        created_at: '2026-12-29T08:30:43+00:00'
+        updated_at: '2026-12-29T08:30:43+00:00'
+    - identity:
+      - ff_courage-and-happiness_md_fb00c487
+      - 幸福
+      - 忍耐痛苦
+      - 性质
+      - 被动承受
+      - 忍耐痛苦是被动承受。
+      - null
+      - null
+      - 忍耐痛苦是被动承受，而抓住幸福需要主动作为。
+      fact:
+        fact_id: fact_84468924d406f412afba78037821559254de968b4c604ffbb3abe43eafc659f4
+        topic: 幸福
+        subject: 忍耐痛苦
+        predicate: 性质
+        object: 被动承受
+        statement: 忍耐痛苦是被动承受。
+        visibility: public
+        source_doc_id: ff_courage-and-happiness_md_fb00c487
+        evidence_quote: 忍耐痛苦是被动承受，而抓住幸福需要主动作为。
+        evidence_anchor: L22-L22
+        valid_from: null
+        valid_to: null
+        status: current
+        supersedes_id: null
+        confidence: 0.97
+        extracted_by: deepseek-flash
+        created_at: '2026-12-29T08:30:43+00:00'
+        updated_at: '2026-12-29T08:30:43+00:00'
+    - identity:
+      - ff_courage-and-happiness_md_fb00c487
+      - 幸福
+      - 长期处于自我否认消极状态的人
+      - 结果
+      - 极度渴望却不可能抓住幸福
+      - 长期处于自我否认的消极状态中，人会极度渴望幸福同时又不可能抓住幸福。
+      - null
+      - null
+      - 但是长期处于自我否认的消极状态中，人会极度渴望幸福同时又不可能抓住幸福。
+      fact:
+        fact_id: fact_42a5108af217e25b79e31fb1efb99aedf409e771008661a2514213f1dd2ae16e
+        topic: 幸福
+        subject: 长期处于自我否认消极状态的人
+        predicate: 结果
+        object: 极度渴望却不可能抓住幸福
+        statement: 长期处于自我否认的消极状态中，人会极度渴望幸福同时又不可能抓住幸福。
+        visibility: public
+        source_doc_id: ff_courage-and-happiness_md_fb00c487
+        evidence_quote: 但是长期处于自我否认的消极状态中，人会极度渴望幸福同时又不可能抓住幸福。
+        evidence_anchor: L22-L22
+        valid_from: null
+        valid_to: null
+        status: current
+        supersedes_id: null
+        confidence: 0.94
+        extracted_by: deepseek-flash
+        created_at: '2026-12-29T08:30:43+00:00'
+        updated_at: '2026-12-29T08:30:43+00:00'
+    - identity:
+      - ff_courage-and-happiness_md_fb00c487
+      - 幸福
+      - 幸福
+      - 来源
+      - 不会从天而降
+      - 幸福不会从天而降，从天而降的只可能是幸福的契机。
+      - null
+      - null
+      - 幸福不会从天而降，从天而降的只可能是幸福的契机，而我们需要抓住它。
+      fact:
+        fact_id: fact_3173d30e7d142a4fd3e8b18323295fa79b5822aa1331978d29d39d92c374c5e6
+        topic: 幸福
+        subject: 幸福
+        predicate: 来源
+        object: 不会从天而降
+        statement: 幸福不会从天而降，从天而降的只可能是幸福的契机。
+        visibility: public
+        source_doc_id: ff_courage-and-happiness_md_fb00c487
+        evidence_quote: 幸福不会从天而降，从天而降的只可能是幸福的契机，而我们需要抓住它。
+        evidence_anchor: L22-L22
+        valid_from: null
+        valid_to: null
+        status: current
+        supersedes_id: null
+        confidence: 0.96
+        extracted_by: deepseek-flash
+        created_at: '2026-12-29T08:30:43+00:00'
+        updated_at: '2026-12-29T08:30:43+00:00'
+    - identity:
+      - ff_courage-and-happiness_md_fb00c487
+      - 幸福
+      - 抓住幸福所需的勇气
+      - 来源
+      - 减轻世俗幸福滤镜、稳定自我认同、充实日常
+      - 抓住幸福所需的勇气来自减轻对世俗定义下幸福的滤镜、保持长期稳定的自我认同，以及把每一天过得充实快乐。
+      - null
+      - null
+      - 抓住幸福所需的勇气从何而来？从减轻对世俗定义下幸福的滤镜、从保持长期稳定的自我认同、从把每一天过得充实快乐开始。
+      fact:
+        fact_id: fact_42571368020d5d96933900ca416f2fc92a6f5958516e0f10c77756c28e4aec47
+        topic: 幸福
+        subject: 抓住幸福所需的勇气
+        predicate: 来源
+        object: 减轻世俗幸福滤镜、稳定自我认同、充实日常
+        statement: 抓住幸福所需的勇气来自减轻对世俗定义下幸福的滤镜、保持长期稳定的自我认同，以及把每一天过得充实快乐。
+        visibility: public
+        source_doc_id: ff_courage-and-happiness_md_fb00c487
+        evidence_quote: 抓住幸福所需的勇气从何而来？从减轻对世俗定义下幸福的滤镜、从保持长期稳定的自我认同、从把每一天过得充实快乐开始。
+        evidence_anchor: L23-L23
+        valid_from: null
+        valid_to: null
+        status: current
+        supersedes_id: null
+        confidence: 0.93
+        extracted_by: deepseek-flash
+        created_at: '2026-12-29T08:30:43+00:00'
+        updated_at: '2026-12-29T08:30:43+00:00'
+    - identity:
+      - ff_courage-and-happiness_md_fb00c487
+      - 幸福
+      - 长期不幸福的人
+      - 面对巨大幸福时的反应
+      - 必然胆怯退缩
+      - 一个长期不幸福的人在面对巨大幸福到来时必然会胆怯、退缩。
+      - null
+      - null
+      - 一个长期不幸福的人在面对巨大幸福到来时必然会胆怯、退缩。
+      fact:
+        fact_id: fact_135a797f56ef0d50478c9f225b5541a63ce698182714d62df4c0a25869bda844
+        topic: 幸福
+        subject: 长期不幸福的人
+        predicate: 面对巨大幸福时的反应
+        object: 必然胆怯退缩
+        statement: 一个长期不幸福的人在面对巨大幸福到来时必然会胆怯、退缩。
+        visibility: public
+        source_doc_id: ff_courage-and-happiness_md_fb00c487
+        evidence_quote: 一个长期不幸福的人在面对巨大幸福到来时必然会胆怯、退缩。
+        evidence_anchor: L23-L23
+        valid_from: null
+        valid_to: null
+        status: current
+        supersedes_id: null
+        confidence: 0.95
+        extracted_by: deepseek-flash
+        created_at: '2026-12-29T08:30:43+00:00'
+        updated_at: '2026-12-29T08:30:43+00:00'
+    - identity:
+      - ff_courage-and-happiness_md_fb00c487
+      - 幸福
+      - 有些幸福
+      - 可拥有性
+      - 有勇气也未必能拥有
+      - 有些幸福不是有了勇气就能拥有的，有些幸福注定只会在面前出现一瞬。
+      - null
+      - null
+      - 但有些幸福不是有了勇气就能拥有的，有些幸福注定只会在你面前出现一瞬，这份幸福你注定拿不住。
+      fact:
+        fact_id: fact_fd2a12323b4e57e06bbce2a3d892b0a415ed756fc88dcfb384fc4b501a731406
+        topic: 幸福
+        subject: 有些幸福
+        predicate: 可拥有性
+        object: 有勇气也未必能拥有
+        statement: 有些幸福不是有了勇气就能拥有的，有些幸福注定只会在面前出现一瞬。
+        visibility: public
+        source_doc_id: ff_courage-and-happiness_md_fb00c487
+        evidence_quote: 但有些幸福不是有了勇气就能拥有的，有些幸福注定只会在你面前出现一瞬，这份幸福你注定拿不住。
+        evidence_anchor: L24-L24
+        valid_from: null
+        valid_to: null
+        status: current
+        supersedes_id: null
+        confidence: 0.94
+        extracted_by: deepseek-flash
+        created_at: '2026-12-29T08:30:43+00:00'
+        updated_at: '2026-12-29T08:30:43+00:00'
+    - identity:
+      - ff_courage-and-happiness_md_fb00c487
+      - 幸福
+      - 有期限的幸福
+      - 性质
+      - 仍是幸福
+      - 有期限的幸福仍然是幸福，即使幸福很短，也值得在此刻向前一步去争取。
+      - null
+      - null
+      - 人不会因为玫瑰有一天会凋谢而丢掉盛开的玫瑰，有期限的幸福不也是幸福吗？
+      fact:
+        fact_id: fact_20571bbb1782adbdff10db098e31a1cdf67f03ad24f2ba877d15a4a90fe793ae
+        topic: 幸福
+        subject: 有期限的幸福
+        predicate: 性质
+        object: 仍是幸福
+        statement: 有期限的幸福仍然是幸福，即使幸福很短，也值得在此刻向前一步去争取。
+        visibility: public
+        source_doc_id: ff_courage-and-happiness_md_fb00c487
+        evidence_quote: 人不会因为玫瑰有一天会凋谢而丢掉盛开的玫瑰，有期限的幸福不也是幸福吗？
+        evidence_anchor: L25-L25
+        valid_from: null
+        valid_to: null
+        status: current
+        supersedes_id: null
+        confidence: 0.9
+        extracted_by: deepseek-flash
+        created_at: '2026-12-29T08:30:43+00:00'
+        updated_at: '2026-12-29T08:30:43+00:00'
+    - identity:
+      - ff_courage-and-happiness_md_fb00c487
+      - 幸福
+      - 收集日常小幸福
+      - 作用
+      - 让人离幸福更近
+      - 收集日常的小幸福，并在巨大幸福来临时鼓起勇气，或许能让人离幸福更近一些。
+      - null
+      - null
+      - 我们无法避免面临幸福时的胆怯和后退，但是收集日常的小幸福，在巨大幸福来临时鼓起勇气，或许能让我们离幸福更近一些。
+      fact:
+        fact_id: fact_2294ff313833ca6bf10755aa5fbf7d7db50fecedfe43c723537c24b1d41dd785
+        topic: 幸福
+        subject: 收集日常小幸福
+        predicate: 作用
+        object: 让人离幸福更近
+        statement: 收集日常的小幸福，并在巨大幸福来临时鼓起勇气，或许能让人离幸福更近一些。
+        visibility: public
+        source_doc_id: ff_courage-and-happiness_md_fb00c487
+        evidence_quote: 我们无法避免面临幸福时的胆怯和后退，但是收集日常的小幸福，在巨大幸福来临时鼓起勇气，或许能让我们离幸福更近一些。
+        evidence_anchor: L26-L26
+        valid_from: null
+        valid_to: null
+        status: current
+        supersedes_id: null
+        confidence: 0.92
+        extracted_by: deepseek-flash
+        created_at: '2026-12-29T08:30:43+00:00'
+        updated_at: '2026-12-29T08:30:43+00:00'
+    reviews: []
+---
+
+## 摘要
+
+文章围绕“人在面对巨大的幸福会突然变得胆怯，抓住幸福比忍耐痛苦更需要勇气”展开分析，认为胆怯源于害怕失去幸福和长期不幸福带来的不配得感，而抓住幸福需要主动作为；作者提出通过减轻对世俗幸福的滤镜、保持自我认同、把日常过得充实来积累勇气，同时承认有些幸福即使有勇气也未必能抓住。
+
+## 主张
+
+- 抓住幸福比忍耐痛苦更需要勇气。（`fact_8b58f5629ffce31194a3a0a34c9afa2ef237c2c9e836c4bd6694dd01f73cdb19`，`L4-L4`，现行）
+- 人在面对巨大的幸福时会突然变得胆怯。（`fact_d5c6a57e79889e678dbb0a578a339f82269ae051b30ce8c8121669f4f422cd51`，`L4-L4`，现行）
+- 人害怕的是自己拿不住幸福，以及眼前的幸福总有一天会失去。（`fact_1234fc1c86d7f198ad996683425b03fd98ccac3966e4497b64320a6bee8d1bd9`，`L21-L21`，现行）
+- 抓住幸福需要主动作为。（`fact_2eb68dd66e797e0097b7154281285608bda6a7129b4bbb42e9636074ef3b0aeb`，`L22-L22`，现行）
+- 忍耐痛苦是被动承受。（`fact_84468924d406f412afba78037821559254de968b4c604ffbb3abe43eafc659f4`，`L22-L22`，现行）
+- 长期处于自我否认的消极状态中，人会极度渴望幸福同时又不可能抓住幸福。（`fact_42a5108af217e25b79e31fb1efb99aedf409e771008661a2514213f1dd2ae16e`，`L22-L22`，现行）
+- 幸福不会从天而降，从天而降的只可能是幸福的契机。（`fact_3173d30e7d142a4fd3e8b18323295fa79b5822aa1331978d29d39d92c374c5e6`，`L22-L22`，现行）
+- 抓住幸福所需的勇气来自减轻对世俗定义下幸福的滤镜、保持长期稳定的自我认同，以及把每一天过得充实快乐。（`fact_42571368020d5d96933900ca416f2fc92a6f5958516e0f10c77756c28e4aec47`，`L23-L23`，现行）
+- 一个长期不幸福的人在面对巨大幸福到来时必然会胆怯、退缩。（`fact_135a797f56ef0d50478c9f225b5541a63ce698182714d62df4c0a25869bda844`，`L23-L23`，现行）
+- 有些幸福不是有了勇气就能拥有的，有些幸福注定只会在面前出现一瞬。（`fact_fd2a12323b4e57e06bbce2a3d892b0a415ed756fc88dcfb384fc4b501a731406`，`L24-L24`，现行）
+- 有期限的幸福仍然是幸福，即使幸福很短，也值得在此刻向前一步去争取。（`fact_20571bbb1782adbdff10db098e31a1cdf67f03ad24f2ba877d15a4a90fe793ae`，`L25-L25`，现行）
+- 收集日常的小幸福，并在巨大幸福来临时鼓起勇气，或许能让人离幸福更近一些。（`fact_2294ff313833ca6bf10755aa5fbf7d7db50fecedfe43c723537c24b1d41dd785`，`L26-L26`，现行）
+
+## 相关
+
+（暂无已核实的双链）
+
+## 来源
+
+- 原始文档：`ff_courage-and-happiness_md_fb00c487`（`public/raw/firefly/ff_courage-and-happiness_md_fb00c487.md`）
