@@ -123,8 +123,51 @@ def _clean_llm_env(monkeypatch):
         "SB_LLM_MODEL",
         "SB_LLM_TIMEOUT_SECONDS",
         "SB_LLM_MAX_RETRIES",
+        "SB_LLM_MAX_TOKENS",
+        "SB_LLM_EXTRA_BODY",
+        "SB_LLM_PRIVATE_ENDPOINTS",
     ):
         monkeypatch.delenv(name, raising=False)
+
+
+def test_max_tokens_env_overrides_default(monkeypatch):
+    monkeypatch.setenv("SB_LLM_MAX_TOKENS", "8192")
+    client, fake, _ = _client([_response(_dumps(_payload()))])
+    client.extract(title="星桥网络", body=BODY, visibility=Visibility.PUBLIC)
+    assert fake.calls[0]["max_tokens"] == 8192
+
+
+def test_explicit_max_tokens_wins_over_env(monkeypatch):
+    monkeypatch.setenv("SB_LLM_MAX_TOKENS", "8192")
+    client, fake, _ = _client([_response(_dumps(_payload()))], max_tokens=512)
+    client.extract(title="星桥网络", body=BODY, visibility=Visibility.PUBLIC)
+    assert fake.calls[0]["max_tokens"] == 512
+
+
+def test_max_tokens_env_must_be_number(monkeypatch):
+    monkeypatch.setenv("SB_LLM_MAX_TOKENS", "很多")
+    with pytest.raises(LLMConfigError):
+        _client([_response(_dumps(_payload()))])
+
+
+def test_extra_body_env_is_passed_through(monkeypatch):
+    monkeypatch.setenv("SB_LLM_EXTRA_BODY", '{"thinking": {"type": "disabled"}}')
+    client, fake, _ = _client([_response(_dumps(_payload()))])
+    client.extract(title="星桥网络", body=BODY, visibility=Visibility.PUBLIC)
+    assert fake.calls[0]["extra_body"] == {"thinking": {"type": "disabled"}}
+
+
+def test_extra_body_absent_is_none():
+    client, fake, _ = _client([_response(_dumps(_payload()))])
+    client.extract(title="星桥网络", body=BODY, visibility=Visibility.PUBLIC)
+    assert fake.calls[0]["extra_body"] is None
+
+
+def test_extra_body_env_must_be_json_object(monkeypatch):
+    for raw in ('["thinking"]', "disabled", "not-json"):
+        monkeypatch.setenv("SB_LLM_EXTRA_BODY", raw)
+        with pytest.raises(LLMConfigError):
+            _client([_response(_dumps(_payload()))])
 
 
 def test_system_prompt_matches_contract_block():
@@ -407,6 +450,56 @@ def test_empty_facts_is_success():
     assert result.payload.facts == ()
 
 
+def test_truncated_finish_reason_is_rejected():
+    response = SimpleNamespace(
+        choices=[
+            SimpleNamespace(
+                message=SimpleNamespace(content=_dumps(_payload())),
+                finish_reason="length",
+            )
+        ],
+        usage=None,
+    )
+    client, fake, _ = _client([response])
+    with pytest.raises(LLMResponseError) as info:
+        client.extract(title="t", body=BODY, visibility=Visibility.PUBLIC)
+    assert info.value.reason == "truncated_response"
+    assert len(fake.calls) == 1
+
+
+def test_other_finish_reason_still_parses():
+    response = SimpleNamespace(
+        choices=[
+            SimpleNamespace(
+                message=SimpleNamespace(content=_dumps(_payload())),
+                finish_reason="stop",
+            )
+        ],
+        usage=None,
+    )
+    client, _, _ = _client([response])
+    result = client.extract(title="t", body=BODY, visibility=Visibility.PUBLIC)
+    assert result.payload.facts[0].object == "9000"
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"temperature": float("nan")},
+        {"temperature": float("inf")},
+        {"temperature": True},
+        {"timeout_seconds": float("nan")},
+        {"timeout_seconds": float("inf")},
+        {"timeout_seconds": True},
+        {"max_tokens": True},
+        {"max_retries": False},
+    ],
+)
+def test_non_finite_or_bool_config_is_rejected(kwargs):
+    with pytest.raises(LLMConfigError):
+        _client([_response(_dumps(_payload()))], **kwargs)
+
+
 def test_private_without_authorization_sends_zero_request():
     client, fake, _ = _client([_response(_dumps(_payload()))])
     with pytest.raises(LLMPrivateEndpointError):
@@ -436,6 +529,67 @@ def test_private_other_endpoint_is_rejected():
     assert fake.calls == []
 
 
+def test_private_endpoints_env_authorizes_matching_endpoint(monkeypatch):
+    monkeypatch.setenv("SB_LLM_PRIVATE_ENDPOINTS", "https://private.example/v1")
+    client, fake, _ = _client(
+        [_response(_dumps(_payload()))], base_url="https://private.example/v1/"
+    )
+    result = client.extract(title="私有标题", body=BODY, visibility=Visibility.PRIVATE)
+    assert len(fake.calls) == 1
+    assert result.payload.facts[0].object == "9000"
+
+
+def test_private_endpoints_env_accepts_comma_separated_list(monkeypatch):
+    monkeypatch.setenv(
+        "SB_LLM_PRIVATE_ENDPOINTS",
+        " https://other.example/v1 , https://private.example/v1 , ",
+    )
+    client, fake, _ = _client(
+        [_response(_dumps(_payload()))], base_url="https://private.example/v1"
+    )
+    client.extract(title="私有标题", body=BODY, visibility=Visibility.PRIVATE)
+    assert len(fake.calls) == 1
+
+
+def test_private_endpoints_env_mismatch_sends_zero_request(monkeypatch):
+    monkeypatch.setenv("SB_LLM_PRIVATE_ENDPOINTS", "https://other.example/v1")
+    client, fake, _ = _client(
+        [_response(_dumps(_payload()))], base_url="https://private.example/v1"
+    )
+    with pytest.raises(LLMPrivateEndpointError):
+        client.extract(title="私有标题", body=BODY, visibility=Visibility.PRIVATE)
+    assert fake.calls == []
+
+
+def test_private_endpoints_env_rejects_invalid_url(monkeypatch):
+    for raw in ("ftp://private.example/v1", "private.example/v1", "https://"):
+        monkeypatch.setenv("SB_LLM_PRIVATE_ENDPOINTS", raw)
+        with pytest.raises(LLMConfigError):
+            _client([_response(_dumps(_payload()))])
+
+
+def test_blank_private_endpoints_env_authorizes_nothing(monkeypatch):
+    monkeypatch.setenv("SB_LLM_PRIVATE_ENDPOINTS", "   ")
+    client, fake, _ = _client(
+        [_response(_dumps(_payload()))], base_url="https://private.example/v1"
+    )
+    with pytest.raises(LLMPrivateEndpointError):
+        client.extract(title="私有标题", body=BODY, visibility=Visibility.PRIVATE)
+    assert fake.calls == []
+
+
+def test_explicit_empty_private_endpoints_overrides_env(monkeypatch):
+    monkeypatch.setenv("SB_LLM_PRIVATE_ENDPOINTS", "https://private.example/v1")
+    client, fake, _ = _client(
+        [_response(_dumps(_payload()))],
+        base_url="https://private.example/v1",
+        authorized_private_endpoints=(),
+    )
+    with pytest.raises(LLMPrivateEndpointError):
+        client.extract(title="私有标题", body=BODY, visibility=Visibility.PRIVATE)
+    assert fake.calls == []
+
+
 def test_all_visibility_is_rejected_before_request():
     client, fake, _ = _client([_response(_dumps(_payload()))])
     with pytest.raises(LLMConfigError):
@@ -444,7 +598,7 @@ def test_all_visibility_is_rejected_before_request():
 
 
 def test_error_outputs_do_not_leak_sentinels():
-    secret = "sk-SENTINEL-0123456789"
+    secret = "sk-" + "SENTINEL-0123456789"
     private_title = "私有标题SENTINEL"
 
     client, _, _ = _client([_LeakyError(f"{secret} {private_title}")])

@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
+from second_brain.core import wiki_store
 from second_brain.core.ingest import (
     IngestError,
     ingest_batch,
@@ -22,6 +25,7 @@ from second_brain.llm.client import (
     ExtractedFact,
     ExtractionPayload,
     ExtractionResponse,
+    LLMClient,
     LLMResponseError,
 )
 from second_brain.models import (
@@ -53,6 +57,7 @@ class MockClient:
         self.responses = responses or {}
         self.calls: list[dict] = []
         self.error: Exception | None = None
+        self.extra_body: dict | None = None
 
     def extract(self, *, title: str, body: str, visibility: Visibility) -> ExtractionResponse:
         self.calls.append({"title": title, "body": body, "visibility": visibility})
@@ -213,15 +218,31 @@ def _reviews(conn) -> list:
     ).fetchall()
 
 
-def _insert_fact(conn, fact_id: str, *, source: str, obj: str) -> None:
+def _insert_fact(
+    conn,
+    fact_id: str,
+    *,
+    source: str,
+    obj: str,
+    valid_from: str | None = None,
+    valid_to: str | None = None,
+) -> None:
     """直接写入一条现行事实，用于构造多旧值场景。"""
     conn.execute(
         "INSERT INTO facts (fact_id, topic, subject, predicate, object, statement, visibility, "
         "source_doc_id, evidence_quote, evidence_anchor, valid_from, valid_to, status, "
         "confidence, extracted_by, created_at, updated_at) "
-        "VALUES (?, '星桥网络', '星桥生产环境', '默认端口', ?, ?, 'public', ?, ?, '', NULL, NULL, "
+        "VALUES (?, '星桥网络', '星桥生产环境', '默认端口', ?, ?, 'public', ?, ?, '', ?, ?, "
         "'current', 0.9, 'mock', '2026-12-01', '2026-12-01')",
-        (fact_id, obj, f"星桥生产环境的默认端口为{obj}。", source, f"默认端口为{obj}。"),
+        (
+            fact_id,
+            obj,
+            f"星桥生产环境的默认端口为{obj}。",
+            source,
+            f"默认端口为{obj}。",
+            valid_from,
+            valid_to,
+        ),
     )
     conn.commit()
 
@@ -655,3 +676,288 @@ def test_cli_dry_run_uses_config_without_creating_database(
 
     code_bad = main(["--scope", "public", "--path", "../escape.md", "--dry-run"])
     assert code_bad == 1
+
+
+# ---------------------------------------------------------------------------
+# R2 回修回归：多旧值配对、重抽保留、来源漂移、指纹与双链
+# ---------------------------------------------------------------------------
+
+
+def test_mixed_old_facts_only_queue_real_conflict(workspace) -> None:
+    ws = workspace
+    _run(ws, "firefly/ff_beta.md")
+    _insert_fact(
+        ws["conn"],
+        "fact_old_gap",
+        source="ff_beta",
+        obj="7000",
+        valid_from="2025-01-01",
+        valid_to="2026-03-01",
+    )
+    _run(ws, "firefly/ff_alpha.md")
+
+    baseline = next(fact for fact in _facts(ws["conn"]).values() if fact.object == "8080")
+    reviews = _reviews(ws["conn"])
+    # 区间确定分离的旧值不建候选；新事实仍为 needs_review 并只用真实冲突对建审核项。
+    assert len(reviews) == 1
+    assert reviews[0]["conflict_type"] == "supersedes_candidate"
+    assert reviews[0]["existing_fact_id"] == baseline.fact_id
+
+
+def test_mixed_old_facts_keep_each_pair_type(workspace) -> None:
+    ws = workspace
+    _run(ws, "firefly/ff_beta.md")
+    _insert_fact(ws["conn"], "fact_old_7000", source="ff_beta", obj="7000")
+    _run(ws, "firefly/ff_alpha.md")
+
+    baseline = next(fact for fact in _facts(ws["conn"]).values() if fact.object == "8080")
+    reviews = _reviews(ws["conn"])
+    assert len(reviews) == 2
+    # 每条审核项的 conflict_type 必须与自己的旧事实一一对应，不得串值。
+    assert {row["existing_fact_id"]: row["conflict_type"] for row in reviews} == {
+        baseline.fact_id: "supersedes_candidate",
+        "fact_old_7000": "contradiction",
+    }
+    proposed = {row["proposed_fact_id"] for row in reviews}
+    assert len(proposed) == 1
+    new_fact = _facts(ws["conn"])[proposed.pop()]
+    assert new_fact.status.value == "needs_review"
+    assert new_fact.supersedes_id == min(baseline.fact_id, "fact_old_7000")
+
+
+def test_reextract_keeps_unmentioned_history_across_rebuild(workspace) -> None:
+    ws = workspace
+    _run(ws, "firefly/ff_beta.md")
+    old_fact = next(iter(_facts(ws["conn"]).values()))
+
+    _write_raw(
+        ws["vault"],
+        "public/raw/firefly/ff_beta.md",
+        doc_id="ff_beta",
+        title="星桥网络旧版",
+        body=BODY_BETA + "\n补充一句说明。",
+    )
+    ws["client"].responses["星桥网络旧版"] = {
+        "summary": "重抽后未提到旧主张。",
+        "entities": [],
+        "wikilinks": [],
+        "facts": [],
+    }
+    assert _run(ws, "firefly/ff_beta.md").action == "update"
+
+    snapshot = wiki_store.load_snapshot_for_raw(
+        "ff_beta", vault_root=ws["vault"], scope=Visibility.PUBLIC
+    )
+    assert snapshot is not None
+    assert [entry.fact.fact_id for entry in snapshot.facts] == [old_fact.fact_id]
+    log = (ws["vault"] / "public/log.md").read_text(encoding="utf-8")
+    assert "unmentioned=1" in log
+
+    calls = len(ws["client"].calls)
+    assert _run(ws, "firefly/ff_beta.md").action == "skip"
+    assert len(ws["client"].calls) == calls
+
+    with ws["conn"]:
+        ws["conn"].execute("DELETE FROM facts")
+    assert _run(ws, "firefly/ff_beta.md").action == "skip"
+    assert _facts(ws["conn"]) == {old_fact.fact_id: old_fact}
+
+
+def test_source_drift_blocks_update_and_keeps_truth(workspace) -> None:
+    ws = workspace
+    _run(ws, "firefly/ff_beta.md")
+    wiki_path = ws["vault"] / "public/wiki/wiki_public_ff_beta.md"
+    wiki_before = wiki_path.read_bytes()
+    facts_before = _facts(ws["conn"])
+
+    _write_raw(
+        ws["vault"],
+        "public/raw/firefly/ff_beta.md",
+        doc_id="ff_beta",
+        title="星桥网络旧版",
+        body="端口配置整段重写，原句已删除。",
+    )
+    ws["client"].responses["星桥网络旧版"] = {
+        "summary": "改写。",
+        "entities": [],
+        "wikilinks": [],
+        "facts": [],
+    }
+    result = _run(ws, "firefly/ff_beta.md")
+
+    assert result.action == "error"
+    assert result.error == "source_drift"
+    assert wiki_path.read_bytes() == wiki_before
+    assert _facts(ws["conn"]) == facts_before
+
+
+def test_extra_body_change_updates_fingerprint(workspace) -> None:
+    ws = workspace
+    assert _run(ws, "firefly/ff_beta.md").action == "ingest"
+    calls = len(ws["client"].calls)
+
+    ws["client"].extra_body = {"thinking": {"type": "disabled"}}
+    result = _run(ws, "firefly/ff_beta.md")
+
+    assert result.action == "update"
+    assert len(ws["client"].calls) == calls + 1
+
+
+def test_unique_title_link_writes_doc_id(workspace) -> None:
+    ws = workspace
+    _run(ws, "firefly/ff_gamma.md")
+    _write_raw(
+        ws["vault"],
+        "public/raw/firefly/ff_delta.md",
+        doc_id="ff_delta",
+        title="关联页",
+        body="参考[[星桥项目页]]。",
+    )
+    ws["client"].responses["关联页"] = {
+        "summary": "关联说明。",
+        "entities": [],
+        "wikilinks": ["星桥项目页"],
+        "facts": [],
+    }
+    assert _run(ws, "firefly/ff_delta.md").action == "ingest"
+
+    wiki = db.load_vault_document(
+        ws["vault"] / "public/wiki/wiki_public_ff_delta.md", vault_root=ws["vault"]
+    )
+    assert "[[ff_gamma]]" in wiki.body
+    link = ws["conn"].execute(
+        "SELECT dst_doc_id, is_resolved FROM links "
+        "WHERE src_doc_id = 'wiki_public_ff_delta' AND link_type = 'wikilink'"
+    ).fetchone()
+    assert (link["dst_doc_id"], link["is_resolved"]) == ("ff_gamma", 1)
+
+
+def test_ambiguous_and_unresolved_links_keep_raw_target(workspace) -> None:
+    ws = workspace
+    _run(ws, "firefly/ff_gamma.md")
+    _write_raw(
+        ws["vault"],
+        "public/raw/firefly/ff_gamma2.md",
+        doc_id="ff_gamma2",
+        title="星桥项目页",
+        body="重复标题页。",
+    )
+    _run(ws, "firefly/ff_gamma2.md")
+
+    _write_raw(
+        ws["vault"],
+        "public/raw/firefly/ff_delta.md",
+        doc_id="ff_delta",
+        title="关联页",
+        body="参考[[星桥项目页]]与[[不存在的页]]。",
+    )
+    ws["client"].responses["关联页"] = {
+        "summary": "关联说明。",
+        "entities": [],
+        "wikilinks": ["星桥项目页", "不存在的页"],
+        "facts": [],
+    }
+    assert _run(ws, "firefly/ff_delta.md").action == "ingest"
+
+    wiki = db.load_vault_document(
+        ws["vault"] / "public/wiki/wiki_public_ff_delta.md", vault_root=ws["vault"]
+    )
+    assert "[[星桥项目页]]" in wiki.body and "[[不存在的页]]" in wiki.body
+    assert "[[ff_gamma]]" not in wiki.body
+    rows = ws["conn"].execute(
+        "SELECT raw_target, dst_doc_id, is_resolved FROM links "
+        "WHERE src_doc_id = 'wiki_public_ff_delta' AND link_type = 'wikilink' ORDER BY raw_target"
+    ).fetchall()
+    assert [tuple(row) for row in rows] == [("不存在的页", None, 0), ("星桥项目页", None, 0)]
+
+
+class _TransportResponse:
+    def __init__(self, content: str) -> None:
+        self.choices = [
+            SimpleNamespace(
+                message=SimpleNamespace(content=content), finish_reason="stop"
+            )
+        ]
+        self.usage = SimpleNamespace(prompt_tokens=3, completion_tokens=4)
+
+
+class _Transport:
+    """只替代传输层；授权判定仍由真实 `LLMClient` 执行。"""
+
+    def __init__(self, content: str) -> None:
+        self.content = content
+        self.calls = 0
+
+    @property
+    def chat(self):
+        return self
+
+    @property
+    def completions(self):
+        return self
+
+    def create(self, **_kwargs):
+        self.calls += 1
+        return _TransportResponse(self.content)
+
+
+def test_private_scope_requires_authorized_endpoint(
+    workspace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ws = workspace
+    _write_raw(
+        ws["vault"],
+        "private/raw/plan/plan_demo.md",
+        doc_id="plan_demo",
+        title="私有计划",
+        body=BODY_BETA,
+        visibility=Visibility.PRIVATE,
+        source_type=SourceType.PLAN,
+    )
+    transport = _Transport(json.dumps(_beta_payload(), ensure_ascii=False))
+
+    def _run_private(client: LLMClient) -> IngestResult:
+        return ingest_document(
+            ws["conn"],
+            "plan/plan_demo.md",
+            vault_root=ws["vault"],
+            client=client,
+            embedder=ws["embedder"],
+            scope=Scope.PRIVATE,
+        )
+
+    monkeypatch.delenv("SB_LLM_PRIVATE_ENDPOINTS", raising=False)
+    blocked = _run_private(LLMClient(client=transport, base_url="https://private.example/v1"))
+    assert blocked.action == "error"
+    assert blocked.error == "LLMPrivateEndpointError"
+    assert transport.calls == 0
+
+    monkeypatch.setenv("SB_LLM_PRIVATE_ENDPOINTS", "https://private.example/v1")
+    allowed = _run_private(LLMClient(client=transport, base_url="https://private.example/v1"))
+    assert allowed.action == "ingest"
+    assert transport.calls == 1
+
+
+def test_batch_failure_is_written_to_log_and_ingest_log(workspace) -> None:
+    ws = workspace
+    _write_raw(
+        ws["vault"],
+        "public/raw/firefly/ff_delta.md",
+        doc_id="ff_delta",
+        title="未准备响应的页",
+        body="无人应答的正文。",
+    )
+    results = ingest_batch(
+        ws["conn"],
+        ["firefly/ff_delta.md"],
+        vault_root=ws["vault"],
+        client=ws["client"],
+        embedder=ws["embedder"],
+        scope=Scope.PUBLIC,
+    )
+
+    assert [result.action for result in results] == ["error"]
+    log = (ws["vault"] / "public/log.md").read_text(encoding="utf-8")
+    assert "doc_id=ff_delta" in log and "`error`" in log
+    rows = ws["conn"].execute("SELECT action, status FROM ingest_log").fetchall()
+    assert [tuple(row) for row in rows] == [("error", "failed")]

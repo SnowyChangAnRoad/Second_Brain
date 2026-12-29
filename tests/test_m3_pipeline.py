@@ -384,7 +384,9 @@ def test_standard_changes_and_sql_truth(make_harness) -> None:
     assert pending[0].proposed_fact_id == changed.fact_id
 
     wiki_f2 = _wiki_text(harness, "wiki_public_ff_f2.md")
-    assert "待审候选" in wiki_f2 and "[[星桥]]" in wiki_f2
+    # `[[星桥|项目页]]` 在 ff_star 已入库时唯一解析为 doc_id。
+    assert "待审候选" in wiki_f2 and "[[ff_star]]" in wiki_f2
+    assert "[[星桥]]" not in wiki_f2
     log = _log_text(harness)
     assert "doc_id=ff_f2" in log and "`ingest`" in log
 
@@ -782,6 +784,92 @@ def test_cycle_approval_is_rejected(make_harness) -> None:
 
     assert harness.facts() == facts_before
     assert _wiki_text(harness, "wiki_public_ff_f1.md") == wiki_before
+
+
+def test_reextract_unmentioned_history_survives_rebuild(make_harness, tmp_path: Path) -> None:
+    harness = make_harness(["firefly/ff_star.md", "firefly/ff_f1.md", "firefly/ff_f2.md"])
+    harness.ingest("firefly/ff_star.md")
+    harness.ingest("firefly/ff_f1.md")
+    harness.ingest("firefly/ff_f2.md")
+    pending = harness.pending()
+    assert len(pending) == 1
+
+    baseline = harness.fact_by_object("8080")
+    # 正文保留原摘录，但本次抽取不再提到它：历史事实必须原样留存。
+    harness._write(
+        "firefly/ff_f1.md",
+        {**DOCS["firefly/ff_f1.md"], "body": BODY_F1 + "\n补充说明：端口维持不变。"},
+    )
+    harness.client.responses["星桥网络基线"] = _payload([])
+    assert harness.ingest("firefly/ff_f1.md").action == "update"
+
+    assert baseline.fact_id in harness.facts()
+    snapshot = wiki_store.load_snapshot_for_raw(
+        "ff_f1", vault_root=harness.vault, scope=Visibility.PUBLIC
+    )
+    assert snapshot is not None
+    assert [entry.fact.fact_id for entry in snapshot.facts] == [baseline.fact_id]
+    assert "unmentioned=1" in _log_text(harness)
+
+    calls = len(harness.client.calls)
+    assert harness.ingest("firefly/ff_f1.md").action == "skip"
+    assert len(harness.client.calls) == calls
+
+    expected_facts = harness.facts()
+    expected_reviews = {item.review_id: item for item in harness.reviews()}
+    assert baseline.fact_id in expected_facts
+
+    restored = init_db(tmp_path / "scope_history.db")
+    try:
+        public_docs = [
+            doc
+            for doc in db.load_vault_documents(harness.vault)
+            if doc.frontmatter.visibility == Visibility.PUBLIC
+        ]
+        for doc in public_docs:
+            embedder_ops.sync_document(restored, doc, harness.embedder)
+        targets = graph.build_target_index_from_db(restored, visibility="public")
+        for doc in public_docs:
+            graph.sync_document(restored, doc, targets=targets)
+
+        calls_before = len(harness.client.calls)
+        report = wiki_store.restore_scope(restored, vault_root=harness.vault, scope="public")
+        assert len(harness.client.calls) == calls_before
+        assert report.facts == len(expected_facts)
+
+        restored_facts = {
+            row["fact_id"]: fact_from_row(row)
+            for row in restored.execute("SELECT * FROM facts ORDER BY fact_id")
+        }
+        restored_reviews = {
+            row["review_id"]: ReviewItem.model_validate(dict(row))
+            for row in restored.execute("SELECT * FROM review_queue ORDER BY review_id")
+        }
+        assert restored_facts == expected_facts
+        assert restored_reviews == expected_reviews
+        assert restored_facts[baseline.fact_id].evidence_anchor == baseline.evidence_anchor
+    finally:
+        restored.close()
+
+
+def test_source_drift_keeps_truth_untouched(make_harness) -> None:
+    harness = make_harness(["firefly/ff_f1.md"])
+    harness.ingest("firefly/ff_f1.md")
+    facts_before = harness.facts()
+    wiki_before = _wiki_text(harness, "wiki_public_ff_f1.md")
+
+    harness._write(
+        "firefly/ff_f1.md",
+        {**DOCS["firefly/ff_f1.md"], "body": "端口配置整段重写，原句已删除。"},
+    )
+    harness.client.responses["星桥网络基线"] = _payload([])
+    result = harness.ingest("firefly/ff_f1.md")
+
+    assert result.action == "error"
+    assert result.error == "source_drift"
+    assert harness.facts() == facts_before
+    assert _wiki_text(harness, "wiki_public_ff_f1.md") == wiki_before
+    assert harness.reviews() == []
 
 
 def test_sql_fact_ids_and_review_ids_are_stable(make_harness) -> None:

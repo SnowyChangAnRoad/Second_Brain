@@ -552,7 +552,7 @@ def load_snapshot_for_raw(
 ) -> WikiSnapshot | None:
     """按稳定路径查找某来源的既有生成页快照；不存在返回 None。"""
     root = Path(vault_root)
-    path = root / wiki_rel_path(raw_doc_id, scope)
+    path = (root / wiki_rel_path(raw_doc_id, scope)).resolve()
     if not path.is_file():
         return None
     return load_snapshot(vault_root=root, wiki_path=path, scope=scope)
@@ -665,7 +665,7 @@ def _assert_restore_acyclic(
     scope = visibility.value
     edges: dict[str, str | None] = {}
     for row in conn.execute(
-        "SELECT fact_id, supersedes_id, status, visibility FROM facts WHERE visibility = ?",
+        "SELECT fact_id, supersedes_id, status FROM facts WHERE visibility = ?",
         (scope,),
     ):
         if FactStatus(row["status"]) in FORMAL_STATUSES:
@@ -688,13 +688,11 @@ def _assert_restore_acyclic(
                 current = candidate.supersedes_id
                 continue
             row = conn.execute(
-                "SELECT visibility, supersedes_id, status FROM facts WHERE fact_id = ?",
-                (current,),
+                "SELECT supersedes_id, status FROM facts WHERE fact_id = ? AND visibility = ?",
+                (current, scope),
             ).fetchone()
             if row is None:
                 raise RestoreError(f"正式替代链缺少前驱：{current}")
-            if row["visibility"] != scope:
-                break
             if FactStatus(row["status"]) not in FORMAL_STATUSES:
                 break
             current = row["supersedes_id"]
@@ -753,20 +751,20 @@ def restore_scope(
 
     for fact in facts.values():
         page = conn.execute(
-            "SELECT visibility, layer FROM pages WHERE doc_id = ?", (fact.source_doc_id,)
+            "SELECT layer FROM pages WHERE doc_id = ? AND visibility = ?",
+            (fact.source_doc_id, visibility.value),
         ).fetchone()
         if page is None:
             raise RestoreError(f"来源文档 {fact.source_doc_id} 尚未进入 pages，拒绝恢复")
-        if page["visibility"] != visibility.value or page["layer"] != VaultLayer.RAW.value:
-            raise RestoreError(f"来源文档 {fact.source_doc_id} 的范围或层级不符")
+        if page["layer"] != VaultLayer.RAW.value:
+            raise RestoreError(f"来源文档 {fact.source_doc_id} 的层级不符")
     for snapshot in snapshots:
         page = conn.execute(
-            "SELECT visibility, layer FROM pages WHERE doc_id = ?", (snapshot.wiki_doc_id,)
+            "SELECT 1 FROM pages WHERE doc_id = ? AND visibility = ?",
+            (snapshot.wiki_doc_id, visibility.value),
         ).fetchone()
         if page is None:
             raise RestoreError(f"生成页 {snapshot.wiki_doc_id} 尚未进入 pages，拒绝恢复")
-        if page["visibility"] != visibility.value:
-            raise RestoreError(f"生成页 {snapshot.wiki_doc_id} 的可见性不符")
 
     for fact in facts.values():
         if fact.supersedes_id is None:
@@ -774,12 +772,13 @@ def restore_scope(
         if fact.supersedes_id in facts:
             continue
         row = conn.execute(
-            "SELECT visibility FROM facts WHERE fact_id = ?", (fact.supersedes_id,)
+            "SELECT 1 FROM facts WHERE fact_id = ? AND visibility = ?",
+            (fact.supersedes_id, visibility.value),
         ).fetchone()
         if row is None:
-            raise RestoreError(f"事实 {fact.fact_id} 的前驱 {fact.supersedes_id} 不存在")
-        if row["visibility"] != visibility.value:
-            raise RestoreError(f"事实 {fact.fact_id} 的前驱跨范围，拒绝恢复")
+            raise RestoreError(
+                f"事实 {fact.fact_id} 的前驱 {fact.supersedes_id} 不存在或跨范围，拒绝恢复"
+            )
 
     _assert_restore_acyclic(conn, facts, visibility=visibility)
 

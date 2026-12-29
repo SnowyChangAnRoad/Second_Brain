@@ -38,6 +38,7 @@ from second_brain.llm.client import (
     LLMResponseError,
 )
 from second_brain.models import (
+    ConflictType,
     FactRecord,
     FactStatus,
     IngestResult,
@@ -237,6 +238,12 @@ def _client_parameters(client: Any) -> dict[str, Any]:
             value = getattr(client, private, None)
         if isinstance(value, (int, float)) and not isinstance(value, bool):
             params[public] = value
+    # 开关 thinking 等供应商专有参数会改变输出，必须进入指纹，否则会误判 skip。
+    extra_body = getattr(client, "extra_body", None)
+    if extra_body is None:
+        extra_body = getattr(client, "_extra_body", None)
+    if isinstance(extra_body, dict) and extra_body:
+        params["extra_body"] = extra_body
     return params
 
 
@@ -608,6 +615,20 @@ def build_plan(
                 # 来源漂移：原摘录已无法在新正文定位，停止本篇更新。
                 raise IngestError("source_drift")
 
+    # 重抽时未再提及的历史事实：仍能定位就原样保留（只修锚点），定位不到即报告来源漂移。
+    verified_ids = {fact_id for _, fact_id, _, _ in verified}
+    for fact_id in sorted(prior_facts):
+        if fact_id in verified_ids:
+            continue
+        old_fact = prior_facts[fact_id]
+        check = conflicts.verify_evidence(raw_doc.body, old_fact)
+        if not check.ok:
+            raise IngestError("source_drift")
+        if check.anchor != old_fact.evidence_anchor:
+            old_fact = old_fact.model_copy(update={"evidence_anchor": check.anchor})
+        plan.facts.append(old_fact)
+        plan.dropped_facts.append(fact_id)
+
     pool = _current_pool(conn, visibility)
     by_key: dict[tuple[str, str, str], list[FactRecord]] = {}
     for fact in pool:
@@ -625,22 +646,22 @@ def build_plan(
             conflicts.normalize_compare_text(fact.subject),
             conflicts.normalize_compare_text(fact.predicate),
         )
-        pairs: list[tuple[FactRecord, str]] = []
+        pairs: list[tuple[FactRecord, ConflictType]] = []
         for old in by_key.get(key, []):
             if old.fact_id == fact.fact_id:
                 continue
             conflict = conflicts.classify_pair(old, fact)
             if conflict is None:
                 continue
-            pairs.append((old, conflict.value))
+            pairs.append((old, conflict))
         pairs.sort(key=lambda pair: pair[0].fact_id)
         if not pairs:
+            # 只有成为 current 的新事实才参与后续比较池。
             by_key.setdefault(key, []).append(fact)
             continue
         pointer = pairs[0][0].fact_id
         fact.status = FactStatus.NEEDS_REVIEW
         fact.supersedes_id = pointer
-        by_key.setdefault(key, []).append(fact)
         for old, conflict_type in pairs:
             review_id = conflicts.make_review_id(fact.fact_id, old.fact_id)
             existing_review = prior_reviews.get(review_id)
@@ -652,10 +673,10 @@ def build_plan(
                     review_id=review_id,
                     visibility=visibility,
                     topic=fact.topic,
-                    conflict_type=conflict,
+                    conflict_type=conflict_type,
                     existing_fact_id=old.fact_id,
                     proposed_fact_id=fact.fact_id,
-                    reason=conflict_type,
+                    reason=conflict_type.value,
                     evidence_summary="",
                     status=ReviewStatus.PENDING,
                     resolution_note="",
@@ -670,8 +691,7 @@ def build_plan(
         merged.setdefault(item.review_id, item)
     plan.reviews = [merged[key] for key in sorted(merged)]
 
-    prior_ids = set(prior_facts)
-    plan.dropped_facts = sorted(prior_ids - {fact.fact_id for fact in plan.facts})
+    plan.dropped_facts.sort()
     return plan
 
 
@@ -718,6 +738,8 @@ def sync_derived(
     embedder_ops.sync_document(conn, raw_doc, embedder)
     embedder_ops.sync_document(conn, wiki_doc, embedder)
     targets = graph.build_target_index_from_db(conn, visibility=visibility)
+    # raw 自身的双链与实体也要入库，否则迟到目标与死链检查会漏记。
+    graph.sync_document(conn, raw_doc, targets=targets)
     graph.sync_document(conn, wiki_doc, targets=targets)
     for src_id in _unresolved_sources(conn, visibility):
         if src_id == wiki_doc.frontmatter.id:
@@ -795,6 +817,46 @@ def _error_result(doc_id: str, visibility: Visibility, code: str) -> IngestResul
     return IngestResult(
         doc_id=doc_id or "unknown", visibility=visibility, action="error", error=code
     )
+
+
+def _log_failure(
+    conn: sqlite3.Connection,
+    root: Path,
+    visibility: Visibility,
+    doc_id: str,
+    code: str,
+) -> None:
+    """失败也要追加 log.md 与 ingest_log；日志自身失败不得掩盖原始错误。"""
+    try:
+        append_log(
+            root,
+            visibility,
+            _log_line(
+                action="error",
+                status="failed",
+                doc_id=doc_id,
+                facts=0,
+                reviews=0,
+                tokens="0",
+                detail=code,
+            ),
+        )
+        with conn:
+            _record_ingest_log(
+                conn,
+                doc_id=doc_id,
+                visibility=visibility,
+                action="error",
+                status="failed",
+                source_hash=None,
+                model="",
+                prompt_tokens=0,
+                completion_tokens=0,
+                latency_ms=0,
+                detail=code,
+            )
+    except Exception:  # noqa: BLE001 - 日志失败不得掩盖原始错误
+        pass
 
 
 def _error_code(exc: BaseException) -> str:
@@ -957,11 +1019,15 @@ def _ingest_loaded(
     response = client.extract(title=fm.title, body=doc.body, visibility=visibility)
     plan = build_plan(conn, raw_doc=doc, payload=response.payload, prior=prior, model=model)
 
+    # 用原文解析结果核对模型目标并保序去重；同域唯一目标写成 doc_id，其余保留原目标。
     parsed_targets = {link.raw_target for link in graph.parse_wikilinks(doc.body)}
+    checked_links: list[str] = []
+    for target in response.payload.wikilinks:
+        if target in parsed_targets and target not in checked_links:
+            checked_links.append(target)
+    target_index = graph.build_target_index_from_db(conn, visibility=visibility)
     links = [
-        target
-        for target in response.payload.wikilinks
-        if target in parsed_targets
+        target_index.resolve(target, visibility.value) or target for target in checked_links
     ]
 
     snapshot = wiki_store.build_snapshot(
@@ -1080,36 +1146,7 @@ def ingest_document(
         )
     except Exception as exc:  # noqa: BLE001 - 统一转稳定错误码，绝不回显正文
         code = _error_code(exc)
-        try:
-            append_log(
-                root,
-                visibility,
-                _log_line(
-                    action="error",
-                    status="failed",
-                    doc_id=doc_id,
-                    facts=0,
-                    reviews=0,
-                    tokens="0",
-                    detail=code,
-                ),
-            )
-            with conn:
-                _record_ingest_log(
-                    conn,
-                    doc_id=doc_id,
-                    visibility=visibility,
-                    action="error",
-                    status="failed",
-                    source_hash=None,
-                    model="",
-                    prompt_tokens=0,
-                    completion_tokens=0,
-                    latency_ms=0,
-                    detail=code,
-                )
-        except Exception:  # noqa: BLE001 - 日志失败不得掩盖原始错误
-            pass
+        _log_failure(conn, root, visibility, doc_id, code)
         return _error_result(doc_id, visibility, code)
 
 
@@ -1185,7 +1222,9 @@ def ingest_batch(
                 )
             )
         except Exception as exc:  # noqa: BLE001 - 单篇失败不影响其他篇
-            results.append(_error_result(doc.frontmatter.id, visibility, _error_code(exc)))
+            code = _error_code(exc)
+            _log_failure(conn, root, visibility, doc.frontmatter.id, code)
+            results.append(_error_result(doc.frontmatter.id, visibility, code))
     return results
 
 

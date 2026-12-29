@@ -46,6 +46,8 @@ _REFERENCE = re.compile(
     r"\$\{[A-Za-z_][A-Za-z_0-9]*\}|\$[A-Z_][A-Z_0-9]*|%[A-Z_][A-Z_0-9]*%"
     r"|(?:self|settings|config)\.(?:[a-z]+_)*(?:api_key|token|password)"
 )
+# Python 源码里未加引号的值只能是标识符、属性链或类型名，才是标注/引用而非字面密钥。
+_PY_REFERENCE_RE = re.compile(r"[A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*")
 
 
 @dataclass(frozen=True)
@@ -90,8 +92,14 @@ def _is_placeholder(value: str) -> bool:
     return bool(_MASK.fullmatch(v) or _EXAMPLE.fullmatch(v))
 
 
+def _is_python_reference(value: str) -> bool:
+    """无引号值是否为 Python 标识符/属性链（含 None 等类型名），用于放行标注与引用。"""
+    return bool(_PY_REFERENCE_RE.fullmatch(value.rstrip(",)]}")))
+
+
 def scan_text(text: str, *, path: str = "<text>") -> list[PrivacyHit]:
-    """同一行的同类命中只记录一次。"""
+    """同一行的同类命中只记录一次；仅 `.py` 放行无引号的标识符/属性链值。"""
+    is_python = path.lower().endswith(".py")
     hits: list[PrivacyHit] = []
     for line_no, line in enumerate(text.splitlines(), start=1):
         rules = set()
@@ -99,6 +107,12 @@ def scan_text(text: str, *, path: str = "<text>") -> list[PrivacyHit]:
             if not _is_placeholder(match.group()):
                 rules.add("openai_sk_key")
         for match in _SECRET_ASSIGN_RE.finditer(line):
+            if (
+                is_python
+                and match.group(3) is not None
+                and _is_python_reference(match.group(3))
+            ):
+                continue
             value = next(v for v in match.groups() if v is not None)
             if match.start() and line[match.start() - 1] == "`" and match.group(3):
                 value = value.removesuffix("`")

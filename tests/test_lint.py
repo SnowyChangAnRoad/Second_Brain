@@ -186,12 +186,12 @@ def test_dead_link_is_detected_on_generated_wiki(ws) -> None:
 
     report = _lint(ws)
     dead = _by_rule(report, LintRule.DEAD_LINK)
-    assert len(dead) == 1
-    assert dead[0].severity == LintSeverity.ERROR
-    assert dead[0].doc_id == "wiki_public_ff_delta"
-    assert dead[0].detail["raw_target"] == "不存在的目标"
+    # raw 自身出链也已入库，同一死链在 raw 与生成页各报一次。
+    assert [issue.doc_id for issue in dead] == ["ff_delta", "wiki_public_ff_delta"]
+    assert all(issue.severity == LintSeverity.ERROR for issue in dead)
+    assert all(issue.detail["raw_target"] == "不存在的目标" for issue in dead)
     assert report.ok is False
-    assert "不存在的目标" not in dead[0].message
+    assert all("不存在的目标" not in issue.message for issue in dead)
 
 
 def test_orphan_page_is_warning(ws) -> None:
@@ -318,6 +318,28 @@ def test_private_scope_does_not_leak_into_public_lint(ws) -> None:
     assert all("plan_x" not in (issue.detail.get("topic") or "") for issue in report.issues)
 
 
+def test_private_coexist_does_not_suppress_public_conflict(ws) -> None:
+    with ws["conn"]:
+        ws["conn"].execute(
+            "INSERT INTO facts (fact_id, topic, subject, predicate, object, statement, visibility, "
+            "source_doc_id, evidence_quote, created_at, updated_at) VALUES "
+            "('fact_p1', '星桥网络', '星桥生产环境', '默认端口', '8080', '端口8080', 'public', "
+            "'ff_alpha', '摘录甲', '2026-12-01', '2026-12-01'), "
+            "('fact_p2', '星桥网络', '星桥生产环境', '默认端口', '9000', '端口9000', 'public', "
+            "'ff_beta', '摘录乙', '2026-12-01', '2026-12-01')"
+        )
+        # 私有范围的并存裁决不得屏蔽公开范围的时序冲突。
+        ws["conn"].execute(
+            "INSERT INTO review_queue (review_id, visibility, topic, conflict_type, "
+            "existing_fact_id, proposed_fact_id, reason, status, created_at) VALUES "
+            "('review_private_coexist', 'private', '星桥网络', 'contradiction', 'fact_p1', "
+            "'fact_p2', 'manual', 'coexist', '2026-12-01')"
+        )
+
+    conflicts_found = _by_rule(_lint(ws), LintRule.TEMPORAL_CONFLICT)
+    assert [issue.detail["fact_ids"] for issue in conflicts_found] == [["fact_p1", "fact_p2"]]
+
+
 def test_limited_path_checks_only_selected_source(ws) -> None:
     _write_raw(
         ws["vault"], "public/raw/firefly/ff_delta.md", doc_id="ff_delta", title="丁页", body=BODY_DELTA
@@ -333,7 +355,7 @@ def test_limited_path_checks_only_selected_source(ws) -> None:
     _ingest(ws, "firefly/ff_epsilon.md")
 
     limited = _lint(ws, paths=["firefly/ff_delta.md"])
-    assert {issue.doc_id for issue in limited.issues} == {"wiki_public_ff_delta"}
+    assert {issue.doc_id for issue in limited.issues} == {"ff_delta", "wiki_public_ff_delta"}
     assert {issue.rule for issue in limited.issues} == {LintRule.DEAD_LINK}
     assert limited.checked_pages == 2
 

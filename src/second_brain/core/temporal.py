@@ -198,9 +198,11 @@ def formal_chain(
     current = fact_id
     for _ in range(limit):
         row = conn.execute(
-            "SELECT supersedes_id, status, visibility FROM facts WHERE fact_id = ?", (current,)
+            "SELECT supersedes_id, status FROM facts WHERE fact_id = ? AND visibility = ?",
+            (current, scope),
         ).fetchone()
-        if row is None or row["visibility"] != scope:
+        if row is None:
+            # 记录不存在或跨范围都视为断链，SQL 层已按范围过滤。
             break
         if FactStatus(row["status"]) not in FORMAL_STATUSES:
             break
@@ -208,9 +210,9 @@ def formal_chain(
         if predecessor is None:
             break
         target = conn.execute(
-            "SELECT visibility FROM facts WHERE fact_id = ?", (predecessor,)
+            "SELECT 1 FROM facts WHERE fact_id = ? AND visibility = ?", (predecessor, scope)
         ).fetchone()
-        if target is None or target["visibility"] != scope:
+        if target is None:
             break
         chain.append(predecessor)
         if predecessor in seen:
@@ -252,12 +254,11 @@ def assert_no_cycle(
             )
         seen.add(current)
         row = conn.execute(
-            "SELECT supersedes_id, status, visibility FROM facts WHERE fact_id = ?", (current,)
+            "SELECT supersedes_id, status FROM facts WHERE fact_id = ? AND visibility = ?",
+            (current, scope),
         ).fetchone()
         if row is None:
-            return
-        if row["visibility"] != scope:
-            # 断链与跨范围引用都不构成合法链，回溯到此为止。
+            # 记录不存在或跨范围引用都不构成合法链，回溯到此为止。
             return
         if FactStatus(row["status"]) not in FORMAL_STATUSES:
             return

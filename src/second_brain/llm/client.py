@@ -165,6 +165,37 @@ def _env_number(name: str, cast: Callable[[str], float | int]) -> float | int | 
         raise LLMConfigError(f"环境变量 {name} 不是合法数字") from None
 
 
+def _normalize_extra_body(value: Any) -> dict[str, Any]:
+    if not isinstance(value, dict) or not all(
+        isinstance(key, str) and key for key in value
+    ):
+        raise LLMConfigError("extra_body 必须是键为非空字符串的 JSON 对象")
+    return dict(value)
+
+
+def _env_extra_body() -> dict[str, Any]:
+    raw = _env_value("SB_LLM_EXTRA_BODY")
+    if raw is None:
+        return {}
+    try:
+        value = json.loads(raw)
+    except json.JSONDecodeError:
+        raise LLMConfigError("环境变量 SB_LLM_EXTRA_BODY 不是合法 JSON") from None
+    return _normalize_extra_body(value)
+
+
+def _env_private_endpoints() -> frozenset[str]:
+    """`SB_LLM_PRIVATE_ENDPOINTS` 为逗号分隔的精确端点；未配置时绝不放行任何端点。"""
+    raw = _env_value("SB_LLM_PRIVATE_ENDPOINTS")
+    if raw is None:
+        return frozenset()
+    return frozenset(
+        _normalize_endpoint(item)
+        for item in (part.strip() for part in raw.split(","))
+        if item
+    )
+
+
 def _normalize_endpoint(url: str) -> str:
     text = (url or "").strip()
     parsed = urlsplit(text)
@@ -314,6 +345,8 @@ def _response_content(response: Any) -> str:
     choices = getattr(response, "choices", None)
     if not isinstance(choices, list) or not choices:
         raise LLMResponseError("empty_response")
+    if getattr(choices[0], "finish_reason", None) == "length":
+        raise LLMResponseError("truncated_response")
     message = getattr(choices[0], "message", None)
     content = getattr(message, "content", None)
     if not isinstance(content, str) or not content.strip():
@@ -361,7 +394,10 @@ class LLMClient:
     """单篇事实抽取客户端，默认连接 OpenAI 兼容端点。
 
     配置优先级：显式注入 > `SB_LLM_*` 环境变量 > 示例配置默认值；密钥没有默认值。
-    私有正文只会发送到 `authorized_private_endpoints` 中显式授权的精确端点。
+    `SB_LLM_MAX_TOKENS` 覆盖输出预算，`SB_LLM_EXTRA_BODY`（JSON 对象）原样透传给请求体，
+    用于按端点关闭 thinking 等供应商专有开关。
+    私有正文只会发送到 `authorized_private_endpoints` 中显式授权的精确端点；
+    未显式注入时读取 `SB_LLM_PRIVATE_ENDPOINTS`（逗号分隔），两者都没有则一律拒绝。
     """
 
     def __init__(
@@ -375,7 +411,8 @@ class LLMClient:
         max_tokens: int | None = None,
         timeout_seconds: float | None = None,
         max_retries: int | None = None,
-        authorized_private_endpoints: Iterable[str] = (),
+        extra_body: dict[str, Any] | None = None,
+        authorized_private_endpoints: Iterable[str] | None = None,
         wait_func: Callable[[float], None] | None = None,
     ) -> None:
         self._base_url = (base_url or _env_value("SB_LLM_BASE_URL") or DEFAULT_BASE_URL).strip()
@@ -384,23 +421,36 @@ class LLMClient:
         if not self._model:
             raise LLMConfigError("LLM 模型名不得为空")
 
+        if isinstance(temperature, bool):
+            raise LLMConfigError("temperature 必须是有限数字")
         self._temperature = (
             DEFAULT_TEMPERATURE if temperature is None else float(temperature)
         )
-        if not 0.0 <= self._temperature <= 2.0:
-            raise LLMConfigError("temperature 必须在 0 到 2 之间")
+        if not math.isfinite(self._temperature) or not 0.0 <= self._temperature <= 2.0:
+            raise LLMConfigError("temperature 必须是 0 到 2 之间的有限数字")
 
-        self._max_tokens = DEFAULT_MAX_TOKENS if max_tokens is None else int(max_tokens)
+        if isinstance(max_tokens, bool):
+            raise LLMConfigError("max_tokens 必须是正整数")
+        if max_tokens is None:
+            resolved_max_tokens = _env_number("SB_LLM_MAX_TOKENS", int)
+            max_tokens = (
+                DEFAULT_MAX_TOKENS if resolved_max_tokens is None else resolved_max_tokens
+            )
+        self._max_tokens = int(max_tokens)
         if self._max_tokens <= 0:
             raise LLMConfigError("max_tokens 必须为正整数")
 
+        if isinstance(timeout_seconds, bool):
+            raise LLMConfigError("timeout_seconds 必须是有限正数")
         if timeout_seconds is None:
             resolved_timeout = _env_number("SB_LLM_TIMEOUT_SECONDS", float)
             timeout_seconds = DEFAULT_TIMEOUT_SECONDS if resolved_timeout is None else resolved_timeout
         self._timeout_seconds = float(timeout_seconds)
-        if self._timeout_seconds <= 0:
+        if not math.isfinite(self._timeout_seconds) or self._timeout_seconds <= 0:
             raise LLMConfigError("timeout_seconds 必须为正数")
 
+        if isinstance(max_retries, bool):
+            raise LLMConfigError("max_retries 不得为负数")
         if max_retries is None:
             resolved_retries = _env_number("SB_LLM_MAX_RETRIES", int)
             max_retries = DEFAULT_MAX_RETRIES if resolved_retries is None else resolved_retries
@@ -408,8 +458,15 @@ class LLMClient:
         if self._max_retries < 0:
             raise LLMConfigError("max_retries 不得为负数")
 
-        self._authorized_private = frozenset(
-            _normalize_endpoint(url) for url in authorized_private_endpoints
+        self._authorized_private = (
+            _env_private_endpoints()
+            if authorized_private_endpoints is None
+            else frozenset(
+                _normalize_endpoint(url) for url in authorized_private_endpoints
+            )
+        )
+        self._extra_body = (
+            _env_extra_body() if extra_body is None else _normalize_extra_body(extra_body)
         )
         self._wait: Callable[[float], None] = wait_func or time.sleep
 
@@ -464,6 +521,7 @@ class LLMClient:
                     temperature=self._temperature,
                     max_tokens=self._max_tokens,
                     timeout=self._timeout_seconds,
+                    extra_body=self._extra_body or None,
                 )
                 break
             except Exception as exc:  # noqa: BLE001 - 统一脱敏分类后再抛出

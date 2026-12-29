@@ -438,12 +438,14 @@ def _check_index_drift(
             )
 
 
-def _decided_coexist(conn: sqlite3.Connection, first: str, second: str) -> bool:
+def _decided_coexist(
+    conn: sqlite3.Connection, first: str, second: str, *, visibility: Visibility
+) -> bool:
     row = conn.execute(
-        "SELECT 1 FROM review_queue WHERE status = 'coexist' AND "
+        "SELECT 1 FROM review_queue WHERE visibility = ? AND status = 'coexist' AND "
         "((proposed_fact_id = ? AND existing_fact_id = ?) OR "
         "(proposed_fact_id = ? AND existing_fact_id = ?)) LIMIT 1",
-        (first, second, second, first),
+        (visibility.value, first, second, second, first),
     ).fetchone()
     return row is not None
 
@@ -477,7 +479,7 @@ def _check_temporal(
                 continue
             if left.supersedes_id == right.fact_id or right.supersedes_id == left.fact_id:
                 continue
-            if _decided_coexist(conn, left.fact_id, right.fact_id):
+            if _decided_coexist(conn, left.fact_id, right.fact_id, visibility=visibility):
                 continue
             conflict = conflicts.classify_pair(left, right)
             if conflict is None:

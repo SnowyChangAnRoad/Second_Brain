@@ -247,6 +247,18 @@ def test_numeric_substring_is_not_explicit_change() -> None:
     assert classify_pair(old, new) == ConflictType.CONTRADICTION
 
 
+def test_new_value_trailing_digit_boundary() -> None:
+    old = _old(object="80")
+    new = _new(
+        object="900",
+        evidence_quote="端口由80改为9000。",
+        valid_from="2026-04-01",
+    )
+    # 新值 900 只是 9000 的前缀，尾部边界缺失会误判为明确变更。
+    assert is_explicit_change(old, new) is False
+    assert classify_pair(old, new) == ConflictType.CONTRADICTION
+
+
 def test_explicit_change_variants_are_accepted() -> None:
     for phrase in ("由8080调整为9000", "从8080切换为9000", "由 8080 改为 9000"):
         new = _new(evidence_quote=f"端口{phrase}。", valid_from="2026-04-01")

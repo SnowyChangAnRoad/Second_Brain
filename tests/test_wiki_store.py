@@ -613,6 +613,13 @@ def test_snapshot_for_raw_helper(vault: Path) -> None:
     assert loaded is not None and loaded.raw_doc_id == "ff_alpha"
 
 
+def test_snapshot_for_raw_accepts_relative_vault_root(vault: Path, monkeypatch) -> None:
+    write_snapshot(_snapshot(vault, REL_A, facts=[]), vault_root=vault)
+    monkeypatch.chdir(vault.parent)
+    loaded = load_snapshot_for_raw("ff_alpha", vault_root=Path(vault.name), scope="public")
+    assert loaded is not None and loaded.raw_doc_id == "ff_alpha"
+
+
 def test_private_scope_isolation(vault: Path) -> None:
     private_rel = "private/raw/plan/plan_demo.md"
     _write_raw(

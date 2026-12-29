@@ -1,0 +1,5 @@
+- `2026-12-28T21:40:25+08:00` | `skip` | `ok` | `doc_id=ff_context-engineering_md_f0493fc7` | `facts=0` | `reviews=0` | `tokens=0` | `detail=fingerprint_unchanged`
+- `2026-12-28T21:48:02+08:00` | `ingest` | `ok` | `doc_id=ff_from-chatgpt-to-agent_md_fdaf6f9b` | `facts=37` | `reviews=0` | `tokens=4557+4706` | `detail=new_facts=37`
+- `2026-12-28T21:51:10+08:00` | `ingest` | `ok` | `doc_id=ff_firefly-tutorial-01-prepare_md_2be2cfd9` | `facts=27` | `reviews=0` | `tokens=2919+3166` | `detail=new_facts=27`
+- `2026-12-28T21:57:22+08:00` | `ingest` | `ok` | `doc_id=ff_dev-log_md_8a7169a3` | `facts=0` | `reviews=0` | `tokens=2907+7434` | `detail=new_facts=0;rejected=date_not_in_quote:54`
+- `2026-12-28T22:01:07+08:00` | `ingest` | `ok` | `doc_id=ff_p-doom_md_65c6153c` | `facts=29` | `reviews=0` | `tokens=4714+3227` | `detail=new_facts=29`

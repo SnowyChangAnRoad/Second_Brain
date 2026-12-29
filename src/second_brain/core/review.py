@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import re
 import sqlite3
+import uuid
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
@@ -538,7 +539,7 @@ def resolve_group(
             "prompt_tokens, completion_tokens, latency_ms, status, detail, created_at) "
             "VALUES (?, ?, ?, 'review', NULL, '', 0, 0, 0, 'ok', ?, ?)",
             (
-                f"run_{now}_{proposed_fact_id}",
+                f"run_{uuid.uuid4().hex}",
                 log_doc_id,
                 visibility.value,
                 f"decisions={len(resolved_reviews)}",

@@ -149,12 +149,16 @@ def make_review_id(proposed_fact_id: str, existing_fact_id: str) -> str:
 
 
 def _explicit_change_pattern(old_value: str, new_value: str) -> re.Pattern[str]:
-    return re.compile(
+    pattern = (
         r"(?:从|由)\s*"
         + re.escape(old_value)
         + r"\s*(?:改为|调整为|切换为)\s*"
         + re.escape(new_value)
     )
+    # 新值以 ASCII 数字或字母结尾时补尾部边界，避免 old=80/new=900 命中“改为9000”。
+    if new_value[-1].isascii() and new_value[-1].isalnum():
+        pattern += r"(?![0-9A-Za-z])"
+    return re.compile(pattern)
 
 
 def is_explicit_change(old: FactRecord, new: FactRecord) -> bool:

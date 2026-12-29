@@ -168,6 +168,40 @@ def test_secret_not_placeholder(value: str) -> None:
     assert scan_text("sk-" + "example" + "abcdefghijklmno")[0].rule == "openai_sk_key"
 
 
+# ---------------------------------------------------------------------------
+# Python 源码：只放行无引号的标注/引用，带引号字面量与非 .py 文件不变
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "    api_" + "key: " + "str | None = None,",
+        "            " + "api_" + "key=key,",
+        "        self._api_" + "key = " + "self._api_key",
+        "        api_" + "key: " + "Any",
+    ],
+)
+def test_python_annotation_and_reference_allowed(line: str) -> None:
+    assert scan_text(line, path="src/second_brain/llm/client.py") == []
+
+
+def test_python_quoted_secret_still_flagged() -> None:
+    quoted = 'api_' + 'key = "real_' + 'secret_123456"'
+    assert scan_text(quoted, path="module.py") == [
+        PrivacyHit("module.py", 1, "generic_secret_assignment")
+    ]
+
+
+def test_non_python_identifier_value_still_flagged() -> None:
+    assert scan_text("API_" + "KEY=key", path=".env") == [
+        PrivacyHit(".env", 1, "generic_secret_assignment")
+    ]
+    assert scan_text("API_" + "KEY=key") == [
+        PrivacyHit("<text>", 1, "generic_secret_assignment")
+    ]
+
+
 @pytest.mark.parametrize("local", ["user", "sample", "dummy123", "test"])
 def test_email_exemption_requires_reserved_domain(local: str) -> None:
     assert scan_text(local + "@" + "test.com")[0].rule == "email"
