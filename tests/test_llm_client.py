@@ -12,6 +12,7 @@ import pytest
 from openai import APITimeoutError
 
 from second_brain.llm.client import (
+    ANSWER_SYSTEM_PROMPT,
     SYSTEM_PROMPT,
     LLMClient,
     LLMConfigError,
@@ -22,6 +23,9 @@ from second_brain.llm.client import (
 from second_brain.models import Visibility
 
 CONTRACT_PATH = Path(__file__).resolve().parents[1] / "docs" / "contracts" / "prompt_specs.md"
+RETRIEVAL_CONTRACT_PATH = (
+    Path(__file__).resolve().parents[1] / "docs" / "contracts" / "retrieval_and_query_spec.md"
+)
 BODY = "参见[[星桥|项目页]]。\n自2026-04-01起，星桥生产环境的默认端口由8080改为9000。"
 
 
@@ -655,3 +659,96 @@ def test_env_max_retries_controls_attempts(monkeypatch):
     client.extract(title="t", body=BODY, visibility=Visibility.PUBLIC)
     assert len(fake.calls) == 2
     assert len(waits) == 1
+
+
+# ---------------------------------------------------------------------------
+# answer() 问答客户端测试（M4.2）
+# ---------------------------------------------------------------------------
+
+
+def _answer_payload(**overrides):
+    data = {
+        "answer": "星桥生产环境默认端口为 9000。",
+        "refused": False,
+        "refusal_reason": None,
+        "citations": [{"evidence_id": "E1", "quote": "默认端口由8080改为9000"}],
+    }
+    data.update(overrides)
+    return data
+
+
+def test_answer_system_prompt_matches_contract_block():
+    text = RETRIEVAL_CONTRACT_PATH.read_text(encoding="utf-8")
+    match = re.search(
+        r"#### 问答 System Prompt[^\n]*\n\s*```text\n(.*?)\n```", text, re.DOTALL
+    )
+    assert match is not None
+    assert match.group(1) == ANSWER_SYSTEM_PROMPT
+
+
+def test_answer_user_message_and_payload_parsing():
+    client, fake, _ = _client([_response(_dumps(_answer_payload()))])
+    ctx = {
+        "as_of": None,
+        "facts": [{"evidence_id": "F1", "statement": "端口为 9000"}],
+        "evidences": [{"evidence_id": "E1", "content": "默认端口由8080改为9000"}],
+    }
+    result = client.answer(
+        question="星桥默认端口是多少？", context=ctx, visibility=Visibility.PUBLIC
+    )
+
+    assert len(fake.calls) == 1
+    messages = fake.calls[0]["messages"]
+    assert [item["role"] for item in messages] == ["system", "user"]
+    assert messages[0]["content"] == ANSWER_SYSTEM_PROMPT
+
+    user = json.loads(messages[1]["content"])
+    assert list(user) == ["question", "as_of", "facts", "evidences"]
+    assert user["question"] == "星桥默认端口是多少？"
+    assert user["facts"] == ctx["facts"]
+    assert user["evidences"] == ctx["evidences"]
+
+    assert result.payload.answer == "星桥生产环境默认端口为 9000。"
+    assert result.payload.refused is False
+    assert result.payload.refusal_reason is None
+    assert len(result.payload.citations) == 1
+    assert result.payload.citations[0].evidence_id == "E1"
+    assert (result.prompt_tokens, result.completion_tokens) == (11, 7)
+
+
+def test_answer_private_endpoint_gate_blocks_unauthorized():
+    client, fake, _ = _client([_response(_dumps(_answer_payload()))])
+    with pytest.raises(LLMPrivateEndpointError):
+        client.answer(
+            question="私有问题",
+            context={"as_of": None, "facts": [], "evidences": []},
+            visibility=Visibility.PRIVATE,
+        )
+    assert fake.calls == []
+
+
+@pytest.mark.parametrize(
+    ("content", "reason"),
+    [
+        (_dumps(_answer_payload(extra=1)), "unknown_key"),
+        (_dumps({k: v for k, v in _answer_payload().items() if k != "refused"}), "missing_key"),
+        (_dumps(_answer_payload(refused="yes")), "invalid_type"),
+        (_dumps(_answer_payload(answer="")), "invalid_value"),
+        (_dumps(_answer_payload(citations="E1")), "invalid_type"),
+        (_dumps(_answer_payload(citations=[{"evidence_id": "", "quote": "x"}])), "invalid_value"),
+        (
+            _dumps(_answer_payload(citations=[{"evidence_id": "E1", "quote": 123}])),
+            "invalid_type",
+        ),
+    ],
+)
+def test_answer_invalid_responses_are_rejected(content, reason):
+    client, fake, _ = _client([_response(content)])
+    with pytest.raises(LLMResponseError) as info:
+        client.answer(
+            question="问题",
+            context={"as_of": None, "facts": [], "evidences": []},
+            visibility=Visibility.PUBLIC,
+        )
+    assert info.value.reason == reason
+    assert len(fake.calls) == 1
